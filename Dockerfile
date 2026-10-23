@@ -1,4 +1,4 @@
-FROM node:22-alpine AS base
+FROM node:24-alpine AS base
 
 # 安裝 pnpm
 RUN corepack enable && corepack prepare pnpm@11.3.0 --activate
