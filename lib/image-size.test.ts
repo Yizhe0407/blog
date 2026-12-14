@@ -24,8 +24,8 @@ function imgs(t: ReturnType<typeof tree>) {
   return t.children[0].children.map((c) => c.properties)
 }
 
-function serve(buf: Buffer, status = 206) {
-  const fn = vi.fn(async () => new Response(new Uint8Array(buf), { status }))
+function serve(buf: Buffer, status = 206, headers: Record<string, string> = {}) {
+  const fn = vi.fn(async () => new Response(new Uint8Array(buf), { status, headers }))
   vi.stubGlobal("fetch", fn)
   return fn
 }
@@ -82,6 +82,30 @@ describe("rehypeImageSize", () => {
     await expect(rehypeImageSize()(tree("https://img.test/retry.jpg"))).rejects.toThrow("HTTP 403")
     serve(await jpeg(40, 30))
     const t = tree("https://img.test/retry.jpg")
+    await rehypeImageSize()(t)
+    expect(imgs(t)[0]).toMatchObject({ width: 40, height: 30 })
+  })
+
+  it("寬度超過 2400px 報錯", async () => {
+    serve(await jpeg(2401, 100))
+    await expect(rehypeImageSize()(tree("https://img.test/wide.jpg"))).rejects.toThrow("寬 2401px")
+  })
+
+  it("直拍照片看轉正後的寬度", async () => {
+    serve(await jpeg(4000, 2252, 6))
+    const t = tree("https://img.test/portrait.jpg")
+    await rehypeImageSize()(t)
+    expect(imgs(t)[0]).toMatchObject({ width: 2252, height: 4000 })
+  })
+
+  it("原檔超過 2 MB 報錯，大小看 Content-Range 的總長", async () => {
+    serve(await jpeg(40, 30), 206, { "Content-Range": "bytes 0-131071/3000000" })
+    await expect(rehypeImageSize()(tree("https://img.test/heavy.jpg"))).rejects.toThrow("2.9 MB")
+  })
+
+  it("2 MB 以內通過", async () => {
+    serve(await jpeg(40, 30), 206, { "Content-Range": "bytes 0-131071/2097152" })
+    const t = tree("https://img.test/ok.jpg")
     await rehypeImageSize()(t)
     expect(imgs(t)[0]).toMatchObject({ width: 40, height: 30 })
   })

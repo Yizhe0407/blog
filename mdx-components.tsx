@@ -1,8 +1,8 @@
 import React from "react"
-import Image from "next/image"
 import type { MDXComponents } from "mdx/types"
 import { slugify } from "@/lib/utils"
 import { CollapsibleCode } from "@/components/collapsible-code"
+import { MdxImage } from "@/components/mdx-image"
 
 function headingId(children: React.ReactNode): string {
   const text =
@@ -122,13 +122,11 @@ export function useMDXComponents(components: MDXComponents): MDXComponents {
 
     // 寬高由 lib/image-size.ts 的 rehype 外掛在編譯時補上
     img: ({ src, alt, width, height }) => (
-      <Image
+      <MdxImage
         src={src as string}
         alt={alt ?? ""}
         width={Number(width)}
         height={Number(height)}
-        sizes="(min-width: 868px) 820px, 100vw"
-        className="my-6 h-auto w-full comic rounded-box"
       />
     ),
 
