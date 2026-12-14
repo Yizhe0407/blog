@@ -81,6 +81,7 @@ pnpm clean:bike -- <上次部署的 ref>     # 新版部署後刪掉 R2 上舊�
 - 文章檔名即 slug（例如 `my-post.mdx` -> `/notes/my-post`）。
 - frontmatter 欄位預期包含：`title`、`category`、`date`、`readTime`、`excerpt`。
 - 目錄（TOC）目前只擷取 Markdown 文字標題 `##` 與 `###`。
+- 內文圖片寫完整網址（目前放 `img.yizhe.dev`）。`lib/image-size.ts` 的 rehype 外掛在編譯時抓檔頭補寬高，再交給 `next/image` 由伺服器代抓、縮圖，所以不受 `img.yizhe.dev` 防盜連影響。
 - `slugify` 同時用在 `lib/posts.ts` 的 `extractHeadings` 與 `mdx-components.tsx` 的標題 id，兩邊規則需保持一致，否則 TOC 錨點會失效。
 
 ## 實作守則

@@ -8,6 +8,7 @@ import { getAllPosts, getPostBySlug, extractHeadings } from "@/lib/posts"
 import { NoteCard } from "@/components/note-card"
 import { TableOfContents } from "@/components/table-of-contents"
 import { mdxComponents } from "@/mdx-components"
+import { rehypeImageSize } from "@/lib/image-size"
 
 export async function generateStaticParams() {
   return getAllPosts().map((post) => ({ slug: post.slug }))
@@ -87,6 +88,7 @@ export default async function PostPage({ params }: Props) {
                 mdxOptions: {
                   remarkPlugins: [remarkGfm],
                   rehypePlugins: [
+                    rehypeImageSize,
                     [rehypePrettyCode, {
                       theme: "rose-pine-dawn",
                       keepBackground: false,

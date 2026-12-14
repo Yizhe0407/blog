@@ -1,4 +1,5 @@
 import React from "react"
+import Image from "next/image"
 import type { MDXComponents } from "mdx/types"
 import { slugify } from "@/lib/utils"
 import { CollapsibleCode } from "@/components/collapsible-code"
@@ -119,12 +120,15 @@ export function useMDXComponents(components: MDXComponents): MDXComponents {
       </a>
     ),
 
-    img: ({ src, alt }) => (
-      // eslint-disable-next-line @next/next/no-img-element
-      <img
-        src={src}
+    // 寬高由 lib/image-size.ts 的 rehype 外掛在編譯時補上
+    img: ({ src, alt, width, height }) => (
+      <Image
+        src={src as string}
         alt={alt ?? ""}
-        className="my-6 w-full comic rounded-box object-cover"
+        width={Number(width)}
+        height={Number(height)}
+        sizes="(min-width: 868px) 820px, 100vw"
+        className="my-6 h-auto w-full comic rounded-box"
       />
     ),
 
