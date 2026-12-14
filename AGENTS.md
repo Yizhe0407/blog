@@ -55,7 +55,7 @@ pnpm clean:bike -- <上次部署的 ref>     # 新版部署後刪掉 R2 上舊�
 	- 線稿是 Blender Grease Pencil 匯出的向量筆畫，用 WebGL2 畫（`lib/bike-strokes.ts`，編解碼在 `lib/bike-strokes-codec.ts`）。
 	- 所有檔案都在 R2：`img.yizhe.dev/hero/bike/{wide,tall}/`，檔名帶內容雜湊（命名在 `lib/bike-files.ts`），一年 immutable 快取；網站只透過 generated 模組裡的 `files` 對照表找實際檔名。
 	- 筆畫包 `sNN.bin` 內容已是 brotli，上傳時帶 `Content-Encoding: br`。
-	- 手機（直式）版面是三列 grid：上方標語、車子、下方標語。車子依第 0 格墨線範圍（generated 的 `ink`）在中間那列置中，矮螢幕會縮小，上下至少各留 24px（`globals.css` 的 `.bike-row`／`.bike-stage`）。桌機與橫放仍是文案絕對定位在角落。
+	- 手機（直式）版面是三列 grid：上方標語、車子、下方標語。車子依第 0 格墨線範圍（generated 的 `ink`）在中間那列置中，矮螢幕會縮小，上下至少各留 24px；往下捲拆開時文案淡出，舞台隨 `--explode`（目前格數／最後一格）放大到全寬並移到畫面中心（`--shift`，JS 在縮放視窗時量），canvas 緩衝區一開始就配全寬的大小（`globals.css` 的 `.bike-row`／`.bike-stage`）。桌機與橫放仍是文案絕對定位在角落。
 	- 第 0 格點陣圖由 SSR 輸出當 poster；`prefers-reduced-motion`、省流量、2G 或沒有 WebGL2 時只顯示拆好的最後一格（點陣圖加 `hl-<熱區>.avif` 高亮、`idmap.png` 判定）。
 	- hover 的紅色填色與點擊判定讀 `fill.png`（idmap 縮半），要畫進 canvas 讀像素，所以用 CORS 載入；筆畫包用 `fetch` 也是跨網域。`img.yizhe.dev` 要對 `/hero/bike/*` 固定回 `Access-Control-Allow-Origin: *`（Cloudflare Response Header Transform Rule）：R2 依 Origin 回的 CORS 標頭會被 Cloudflare 快取混用，不可靠。
 	- `img.yizhe.dev` 開著防盜連：Referer 不是 yizhe.dev（包含 localhost）讀圖片會 403，所以 Hero 的 `<img>` 與 `Image` 都設 `referrerPolicy="no-referrer"`。

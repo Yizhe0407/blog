@@ -344,8 +344,8 @@ def frame_camera(k):
     inv = rot.to_matrix().transposed()
     fx = lens / 36
     fy = fx * W / H
-    # 手機版的第 0 格要夾在上下兩段文案之間，左右多留一點
-    mx, my = (0.135, 0.12) if TALL else (0.08, 0.14)
+    # 手機版的第 0 格要夾在上下兩段文案之間，左右多留一點；拆開後疊成直欄，上下少留一點
+    mx, my = (0.135, 0.07) if TALL else (0.08, 0.14)
 
     # 鏡頭在 c + dirv * dist、朝 -dirv 看，點在鏡頭座標的深度是 dist - u.z
     def project(us, dist):

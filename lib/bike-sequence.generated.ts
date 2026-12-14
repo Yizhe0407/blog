@@ -243,27 +243,27 @@ export const LAYOUTS = {
       }
     ],
     "files": {
-      "000-1200.avif": "000-1200.0bbf42b4.avif",
-      "071-1200.avif": "071-1200.1f1457fc.avif",
-      "000-1800.avif": "000-1800.2fcbc8a0.avif",
-      "071-1800.avif": "071-1800.4423c73b.avif",
-      "000-2400.avif": "000-2400.004e07dc.avif",
-      "071-2400.avif": "071-2400.e35de1b0.avif",
-      "000-1200.webp": "000-1200.99e2b7f5.webp",
-      "000-1800.webp": "000-1800.59c7ec67.webp",
-      "000-2400.webp": "000-2400.2c3f7f33.webp",
-      "071-1200.webp": "071-1200.410d6337.webp",
-      "071-1800.webp": "071-1800.b658cff0.webp",
-      "071-2400.webp": "071-2400.7b851b5a.webp",
-      "hl-frame-1200.avif": "hl-frame-1200.e9c23ff5.avif",
-      "hl-frame-1800.avif": "hl-frame-1800.5f6f5807.avif",
-      "hl-frame-2400.avif": "hl-frame-2400.84975633.avif",
-      "hl-wheels-1200.avif": "hl-wheels-1200.01c6537b.avif",
-      "hl-wheels-1800.avif": "hl-wheels-1800.bb4d1818.avif",
-      "hl-wheels-2400.avif": "hl-wheels-2400.b0ce3490.avif",
-      "hl-drive-1200.avif": "hl-drive-1200.b66ee6f3.avif",
-      "hl-drive-1800.avif": "hl-drive-1800.e08f4829.avif",
-      "hl-drive-2400.avif": "hl-drive-2400.c8c3b6f4.avif",
+      "000-1200.avif": "000-1200.1887df09.avif",
+      "071-1200.avif": "071-1200.88c380f3.avif",
+      "000-1800.avif": "000-1800.bbefd749.avif",
+      "071-1800.avif": "071-1800.d5d7ff68.avif",
+      "000-2400.avif": "000-2400.2df696f5.avif",
+      "071-2400.avif": "071-2400.5d46d277.avif",
+      "000-1200.webp": "000-1200.2ed59cd5.webp",
+      "000-1800.webp": "000-1800.64c1c424.webp",
+      "000-2400.webp": "000-2400.e9aa9c86.webp",
+      "071-1200.webp": "071-1200.be6105d0.webp",
+      "071-1800.webp": "071-1800.12a8274a.webp",
+      "071-2400.webp": "071-2400.f91426b7.webp",
+      "hl-frame-1200.avif": "hl-frame-1200.071aae4d.avif",
+      "hl-frame-1800.avif": "hl-frame-1800.8ce2e978.avif",
+      "hl-frame-2400.avif": "hl-frame-2400.e97803ad.avif",
+      "hl-wheels-1200.avif": "hl-wheels-1200.903eaad4.avif",
+      "hl-wheels-1800.avif": "hl-wheels-1800.03ce9b24.avif",
+      "hl-wheels-2400.avif": "hl-wheels-2400.582db455.avif",
+      "hl-drive-1200.avif": "hl-drive-1200.30e0f746.avif",
+      "hl-drive-1800.avif": "hl-drive-1800.cdc92745.avif",
+      "hl-drive-2400.avif": "hl-drive-2400.fec859bd.avif",
       "hl-cockpit-1200.avif": "hl-cockpit-1200.69d6885d.avif",
       "hl-cockpit-1800.avif": "hl-cockpit-1800.e3ce181b.avif",
       "hl-cockpit-2400.avif": "hl-cockpit-2400.897ef9d1.avif",
@@ -282,10 +282,10 @@ export const LAYOUTS = {
       1440
     ],
     "crop": [
-      0.1287,
-      0.1148,
+      0.1282,
+      0.0648,
       0.8755,
-      0.8846
+      0.9346
     ],
     "ink": [
       0.1324,
@@ -301,215 +301,219 @@ export const LAYOUTS = {
       {
         "key": "frame",
         "box": [
-          0.2678,
-          0.4215,
-          0.6865,
-          0.6303
+          0.2427,
+          0.4207,
+          0.7036,
+          0.6537
         ],
         "anchors": [
           [
-            0.5617,
-            0.4591
+            0.5648,
+            0.4618
           ],
           [
-            0.557,
-            0.4424
+            0.5586,
+            0.4442
           ],
           [
-            0.4227,
-            0.5505
+            0.4148,
+            0.5628
           ],
           [
-            0.3805,
-            0.4512
-          ],
-          [
-            0.5352,
+            0.5414,
             0.4732
           ],
           [
-            0.3883,
-            0.4811
+            0.3648,
+            0.453
           ],
           [
-            0.5164,
+            0.3727,
             0.4873
           ],
           [
-            0.4977,
-            0.5013
+            0.5211,
+            0.4881
           ],
           [
-            0.4773,
-            0.5163
+            0.3836,
+            0.5637
           ],
           [
-            0.4586,
-            0.5303
+            0.5023,
+            0.5022
           ],
           [
-            0.3914,
-            0.5514
+            0.4836,
+            0.5154
           ],
           [
-            0.5258,
-            0.4416
+            0.4648,
+            0.5294
+          ],
+          [
+            0.4461,
+            0.5435
           ]
         ]
       },
       {
         "key": "wheels",
         "box": [
-          0.2052,
-          0.5613,
-          0.7996,
-          0.8416
+          0.1784,
+          0.5713,
+          0.8311,
+          0.8898
         ],
         "anchors": [
           [
-            0.757,
-            0.7579
+            0.7836,
+            0.7948
           ],
           [
-            0.7445,
-            0.7737
+            0.7398,
+            0.8256
           ],
           [
-            0.718,
-            0.786
+            0.7711,
+            0.8106
           ],
           [
-            0.5914,
-            0.6393
+            0.7102,
+            0.83
           ],
           [
-            0.7555,
-            0.7166
+            0.7867,
+            0.7658
           ],
           [
-            0.7602,
-            0.7333
+            0.5867,
+            0.6621
           ],
           [
-            0.6711,
-            0.7913
+            0.7773,
+            0.7447
           ],
           [
-            0.6289,
-            0.6419
+            0.6305,
+            0.6639
           ],
           [
-            0.5617,
-            0.6437
+            0.557,
+            0.6674
           ],
           [
-            0.7414,
-            0.6973
+            0.6773,
+            0.8291
           ],
           [
-            0.657,
-            0.6481
+            0.7586,
+            0.7219
           ],
           [
-            0.5367,
-            0.6542
+            0.6695,
+            0.6727
           ]
         ]
       },
       {
         "key": "drive",
         "box": [
-          0.2158,
-          0.5128,
-          0.51,
-          0.886
+          0.1867,
+          0.5206,
+          0.5079,
+          0.9371
         ],
         "anchors": [
           [
-            0.382,
-            0.8089
+            0.3664,
+            0.8449
           ],
           [
-            0.3633,
-            0.7957
+            0.3477,
+            0.8308
           ],
           [
-            0.3508,
-            0.779
+            0.3352,
+            0.8124
           ],
           [
-            0.4102,
-            0.8159
+            0.3945,
+            0.8528
           ]
         ]
       },
       {
         "key": "cockpit",
         "box": [
-          0.4063,
-          0.1141,
-          0.7393,
-          0.2995
+          0.3899,
+          0.0622,
+          0.7623,
+          0.286
         ],
         "anchors": [
           [
-            0.4977,
-            0.2526
+            0.4898,
+            0.2333
+          ],
+          [
+            0.5133,
+            0.2219
           ],
           [
             0.4898,
-            0.2342
+            0.2096
           ],
           [
-            0.5242,
-            0.2447
+            0.4789,
+            0.25
           ],
           [
-            0.4742,
-            0.2755
+            0.4508,
+            0.2597
           ],
           [
-            0.5852,
-            0.2518
+            0.5711,
+            0.2764
           ],
           [
-            0.6023,
-            0.2737
+            0.5805,
+            0.2315
           ],
           [
-            0.582,
-            0.2869
+            0.6102,
+            0.2368
           ],
           [
-            0.5539,
-            0.2474
+            0.6102,
+            0.2553
           ],
           [
-            0.5555,
-            0.2948
+            0.543,
+            0.2245
           ]
         ]
       },
       {
         "key": "saddle",
         "box": [
-          0.2166,
-          0.1869,
-          0.3379,
-          0.3255
+          0.1853,
+          0.1613,
+          0.3181,
+          0.3155
         ],
         "anchors": [
           [
+            0.2508,
+            0.1859
+          ],
+          [
             0.2773,
-            0.2069
+            0.1771
           ],
           [
-            0.2414,
-            0.2069
-          ],
-          [
-            0.3055,
-            0.1999
+            0.2195,
+            0.1841
           ]
         ]
       }
@@ -526,46 +530,46 @@ export const LAYOUTS = {
         "frame": 26,
         "text": "ガシャン",
         "rotate": 8,
-        "x": 0.3307,
-        "y": 0.7658
+        "x": 0.3124,
+        "y": 0.7777
       },
       {
         "frame": 43,
         "text": "スポッ",
         "rotate": -6,
-        "x": 0.3177,
-        "y": 0.1528
+        "x": 0.2894,
+        "y": 0.1301
       }
     ],
     "files": {
-      "000-720.avif": "000-720.7bcec902.avif",
-      "071-720.avif": "071-720.3dd90baa.avif",
-      "000-1080.avif": "000-1080.4d04f7c9.avif",
-      "071-1080.avif": "071-1080.c1b9db5d.avif",
-      "000-1440.avif": "000-1440.acab27a6.avif",
-      "071-1440.avif": "071-1440.879f868e.avif",
-      "000-720.webp": "000-720.3319cba3.webp",
-      "000-1080.webp": "000-1080.665168bf.webp",
-      "000-1440.webp": "000-1440.600ced53.webp",
-      "071-720.webp": "071-720.1a8d5ce1.webp",
-      "071-1080.webp": "071-1080.8308c0fc.webp",
-      "071-1440.webp": "071-1440.a7edc181.webp",
-      "hl-frame-720.avif": "hl-frame-720.2e60b1c2.avif",
-      "hl-frame-1080.avif": "hl-frame-1080.c3ce3397.avif",
-      "hl-frame-1440.avif": "hl-frame-1440.467a7b4c.avif",
-      "hl-wheels-720.avif": "hl-wheels-720.ac44766e.avif",
-      "hl-wheels-1080.avif": "hl-wheels-1080.274d41e7.avif",
-      "hl-wheels-1440.avif": "hl-wheels-1440.d1efb586.avif",
-      "hl-drive-720.avif": "hl-drive-720.84c2afb9.avif",
-      "hl-drive-1080.avif": "hl-drive-1080.a37f10ac.avif",
-      "hl-drive-1440.avif": "hl-drive-1440.25172096.avif",
-      "hl-cockpit-720.avif": "hl-cockpit-720.677be3e8.avif",
-      "hl-cockpit-1080.avif": "hl-cockpit-1080.d83c40e0.avif",
-      "hl-cockpit-1440.avif": "hl-cockpit-1440.18942bd1.avif",
-      "hl-saddle-720.avif": "hl-saddle-720.47ce8195.avif",
-      "hl-saddle-1080.avif": "hl-saddle-1080.18c7af71.avif",
-      "hl-saddle-1440.avif": "hl-saddle-1440.b01f96cd.avif",
-      "idmap.png": "idmap.f023bf4f.png"
+      "000-720.avif": "000-720.f740cac4.avif",
+      "071-720.avif": "071-720.0dc8bac1.avif",
+      "000-1080.avif": "000-1080.e64e0316.avif",
+      "071-1080.avif": "071-1080.6534128f.avif",
+      "000-1440.avif": "000-1440.7cdcfeea.avif",
+      "071-1440.avif": "071-1440.097da870.avif",
+      "000-720.webp": "000-720.5ca8026f.webp",
+      "000-1080.webp": "000-1080.cc686c7f.webp",
+      "000-1440.webp": "000-1440.76151f64.webp",
+      "071-720.webp": "071-720.774a2639.webp",
+      "071-1080.webp": "071-1080.98cfb349.webp",
+      "071-1440.webp": "071-1440.d12cdc13.webp",
+      "hl-frame-720.avif": "hl-frame-720.57686ad4.avif",
+      "hl-frame-1080.avif": "hl-frame-1080.3245b5d5.avif",
+      "hl-frame-1440.avif": "hl-frame-1440.fcfc90fd.avif",
+      "hl-wheels-720.avif": "hl-wheels-720.0660ea27.avif",
+      "hl-wheels-1080.avif": "hl-wheels-1080.45294481.avif",
+      "hl-wheels-1440.avif": "hl-wheels-1440.fe9575c9.avif",
+      "hl-drive-720.avif": "hl-drive-720.f4b8c4c9.avif",
+      "hl-drive-1080.avif": "hl-drive-1080.6d47edf2.avif",
+      "hl-drive-1440.avif": "hl-drive-1440.30596b63.avif",
+      "hl-cockpit-720.avif": "hl-cockpit-720.33274f96.avif",
+      "hl-cockpit-1080.avif": "hl-cockpit-1080.f391d3b0.avif",
+      "hl-cockpit-1440.avif": "hl-cockpit-1440.2e64b8e0.avif",
+      "hl-saddle-720.avif": "hl-saddle-720.74b09975.avif",
+      "hl-saddle-1080.avif": "hl-saddle-1080.38fc47d3.avif",
+      "hl-saddle-1440.avif": "hl-saddle-1440.637ea27a.avif",
+      "idmap.png": "idmap.511e1260.png"
     }
   }
 } as const

@@ -150,11 +150,24 @@ export function BikeHero({ scrollHeight = "320vh", className, children, spots }:
     let lit: HotspotKey | null = null
     setFrame({ width, avif, vector: !!strokes })
     const cache = frameCache()
+    // 直式版面拆開時舞台會放大到全寬，算出全寬的大小與要往畫面中心移多少
+    const row = stage.parentElement!
+    const frame = row.parentElement!
+    const fullWidth = () => (layout === "tall" ? Math.min(row.clientWidth, (frame.clientHeight * 9) / 16) : stage.clientWidth)
+    const measure = () => {
+      stage.style.setProperty("--shift", `${frame.clientHeight / 2 - (row.offsetTop + row.offsetHeight / 2)}px`)
+    }
+    // 緩衝區直接配全寬的大小，放大途中不用每格重新配置
     const sizeCanvas = () => {
-      if (!canvas) return
+      if (!canvas) return false
       const dpr = Math.min(window.devicePixelRatio || 1, 3)
-      canvas.width = Math.round(canvas.clientWidth * dpr)
-      canvas.height = Math.round(canvas.clientHeight * dpr)
+      const k = Math.max(1, fullWidth() / stage.clientWidth)
+      const w = Math.round(canvas.clientWidth * k * dpr)
+      const h = Math.round(canvas.clientHeight * k * dpr)
+      if (w === canvas.width && h === canvas.height) return false
+      canvas.width = w
+      canvas.height = h
+      return true
     }
     const drawStrokes = (i: number) => {
       const segs = strokes && canvas ? cache.get(i) : null
@@ -177,8 +190,7 @@ export function BikeHero({ scrollHeight = "320vh", className, children, spots }:
       }
     }
     const ro = new ResizeObserver(() => {
-      sizeCanvas()
-      if (shown >= 0) drawStrokes(shown)
+      if (sizeCanvas() && shown >= 0) drawStrokes(shown)
     })
     if (strokes && canvas) {
       sizeCanvas()
@@ -249,6 +261,7 @@ export function BikeHero({ scrollHeight = "320vh", className, children, spots }:
       tick = 0
       const prev = current
       current = stepToward(current, target)
+      stage.style.setProperty("--explode", String(current / LAST))
       playCues(prev, current)
       show()
       const finished = current === LAST
@@ -273,6 +286,10 @@ export function BikeHero({ scrollHeight = "320vh", className, children, spots }:
     const onScroll = () => {
       if (!raf) raf = requestAnimationFrame(update)
     }
+    const onResize = () => {
+      measure()
+      onScroll()
+    }
 
     const loadChunk = (k: number) =>
       fetchChunk(layout, k, abort.signal).then((frames) => {
@@ -287,7 +304,8 @@ export function BikeHero({ scrollHeight = "320vh", className, children, spots }:
         .then(() => Promise.all(Array.from({ length: CHUNK_COUNT - 1 }, (_, k) => loadChunk(k + 1))))
         .catch(() => {})
       window.addEventListener("scroll", onScroll, { passive: true })
-      window.addEventListener("resize", onScroll)
+      window.addEventListener("resize", onResize)
+      measure()
       update()
     } else {
       load([LAST]).then(() => {
@@ -305,7 +323,8 @@ export function BikeHero({ scrollHeight = "320vh", className, children, spots }:
       cancelAnimationFrame(raf)
       cancelAnimationFrame(tick)
       window.removeEventListener("scroll", onScroll)
-      window.removeEventListener("resize", onScroll)
+      window.removeEventListener("resize", onResize)
+      stage.style.removeProperty("--explode")
       for (const img of imgs) {
         img.onload = img.onerror = null
         img.remove()
@@ -369,10 +388,13 @@ export function BikeHero({ scrollHeight = "320vh", className, children, spots }:
         : null
       const avoid: Rect[] = [
         ...(navBox ? [[navBox[0], navBox[1], navBox[0] + navBox[2], navBox[1] + navBox[3]] as const] : []),
-        ...Array.from(fadeRef.current?.children ?? []).map((el) => {
-          const b = el.getBoundingClientRect()
-          return [b.left, b.top, b.right, b.bottom] as const
-        }),
+        // 拆完時文案已經淡出，只有不播動畫時才看得到
+        ...Array.from(fadeRef.current?.children ?? [])
+          .filter((el) => getComputedStyle(el).opacity !== "0")
+          .map((el) => {
+            const b = el.getBoundingClientRect()
+            return [b.left, b.top, b.right, b.bottom] as const
+          }),
       ]
         .filter(([x0, y0, x1, y1]) => x1 > x0 && y1 > y0)
         .map(([x0, y0, x1, y1]) => [x0 - r.left, y0 - r.top, x1 - r.left, y1 - r.top])

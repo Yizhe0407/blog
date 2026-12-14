@@ -364,11 +364,15 @@ a:hover > .comic-lift {
     container-type: size;
   }
 
-  /* 第 0 格的車子放在上下文案之間的正中間，矮螢幕縮小到上下至少各留 24px */
+  /* 第 0 格的車子放在上下文案之間的正中間，矮螢幕縮小到上下至少各留 24px；
+     拆開時文案淡出，舞台隨 --explode 放大到全寬並移到畫面中心（--shift） */
   .bike-stage {
+    --full: min(100cqw, calc(100svh * 9 / 16));
+    --fit: min(var(--full), calc((100cqh - 48px) * 9 / 16 / var(--tall-ink-h)));
+    --e: var(--explode, 0);
     aspect-ratio: 9 / 16;
-    width: min(100%, calc(100svh * 9 / 16), calc((100cqh - 48px) * 9 / 16 / var(--tall-ink-h)));
-    translate: 0 calc((0.5 - var(--tall-ink-y)) * 100%);
+    width: calc(var(--fit) * (1 - var(--e)) + var(--full) * var(--e));
+    translate: 0 calc((0.5 - var(--tall-ink-y)) * 100% * (1 - var(--e)) + var(--shift, 0px) * var(--e));
   }
 
   .bike-crop {
