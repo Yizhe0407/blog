@@ -34,7 +34,7 @@ export default function RootLayout({
       lang="en"
       className={`${comicRelief.variable} ${openHuninn.variable}`}
     >
-      <body className="bg-[#f7f4ee] min-h-screen antialiased flex flex-col">
+      <body className="min-h-screen antialiased flex flex-col">
         <Navbar />
         <main className="flex-1 pt-[84px] sm:pt-[122px]">
           <PageTransition>{children}</PageTransition>

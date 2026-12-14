@@ -67,18 +67,18 @@ function TocLinks({
               href={`#${id}`}
               onClick={(e) => handleClick(e, id)}
               className={[
-                "flex items-start gap-2 rounded-[6px] px-2.5 py-1.5 text-[12.5px] leading-[1.5] transition-all duration-150",
+                "flex items-start gap-2 rounded-tag px-2.5 py-1.5 text-[12.5px] leading-[1.5] transition-all duration-150",
                 level === 3 ? "ml-3.5" : "",
                 isActive
-                  ? "bg-[#efe7db] font-semibold text-[#3f3d39]"
-                  : "text-[#6b665e] hover:bg-[#f0ebe3] hover:text-[#3f3d39]",
+                  ? "bg-sand font-bold text-foreground"
+                  : "text-subtle hover:bg-sand hover:text-foreground",
               ].join(" ")}
             >
               <span
                 className={[
                   "mt-[0.48em] shrink-0 rounded-full transition-colors duration-150",
                   level === 2 ? "h-[5px] w-[5px]" : "h-[3.5px] w-[3.5px]",
-                  isActive ? "bg-[#d8b892]" : "bg-[#c5bdb2]",
+                  isActive ? "bg-red" : "bg-muted-foreground",
                 ].join(" ")}
                 aria-hidden="true"
               />
@@ -98,10 +98,10 @@ export function TableOfContents({ headings }: { headings: Heading[] }) {
   if (headings.length === 0) return null
 
   return (
-    <div className="overflow-hidden rounded-[20px] border border-[#e2d8c8] bg-[#faf7f2]">
+    <div className="comic rounded-box overflow-hidden bg-surface">
       <div className="px-5 pt-3.5 pb-1.5">
         <p
-          className="text-lg font-semibold uppercase tracking-[0.12em] text-[#3f3d39]"
+          className="text-lg font-semibold uppercase tracking-[0.12em] text-foreground"
         >
           目錄
         </p>

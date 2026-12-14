@@ -46,25 +46,48 @@
   --radius-2xl: calc(var(--radius) * 1.8);
   --radius-3xl: calc(var(--radius) * 2.2);
   --radius-4xl: calc(var(--radius) * 2.6);
+
+  --color-ink: var(--ink);
+  --color-red: var(--red);
+  --color-tan: var(--tan);
+  --color-brown: var(--brown);
+  --color-sand: var(--sand);
+  --color-line: var(--line);
+  --color-surface: var(--surface);
+  --color-subtle: var(--subtle);
+  --color-prose: var(--prose);
+  --radius-tag: 6px;
+  --radius-box: 12px;
+  --radius-card: 20px;
 }
 
 :root {
+  --ink: #2b2926;
+  --red: #e04a2f;
+  --tan: #d8b892;
+  --brown: #8b6b4a;
+  --sand: #efe7db;
+  --line: #e2d8c8;
+  --surface: #fffdf9;
+  --subtle: #6b665e;
+  --prose: #4f4a44;
+
   --background: #f7f4ee;
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
+  --foreground: #3f3d39;
+  --card: var(--surface);
+  --card-foreground: #3f3d39;
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.145 0 0);
   --primary: oklch(0.205 0 0);
   --primary-foreground: oklch(0.985 0 0);
   --secondary: oklch(0.97 0 0);
   --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
+  --muted: var(--sand);
+  --muted-foreground: #8a8378;
   --accent: oklch(0.97 0 0);
   --accent-foreground: oklch(0.205 0 0);
   --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
+  --border: var(--line);
   --input: oklch(0.922 0 0);
   --ring: oklch(0.708 0 0);
   --chart-1: oklch(0.87 0 0);
@@ -132,6 +155,37 @@
   }
 }
 
+/* 全站沿用首頁 Hero 的線稿框：墨色粗框，不加陰影 */
+@utility comic {
+  border: 2px solid var(--ink);
+}
+
+.comic-lift {
+  transition: border-color 160ms ease;
+}
+.comic-lift:hover,
+a:hover > .comic-lift {
+  border-color: var(--red);
+}
+
+@layer components {
+  .comic-title {
+    font-family: var(--font-comic-relief);
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    color: var(--surface);
+    text-shadow:
+      -0.03em -0.03em 0 var(--ink), 0.03em -0.03em 0 var(--ink),
+      -0.03em 0.03em 0 var(--ink), 0.03em 0.03em 0 var(--ink),
+      0 0.04em 0 var(--ink), 0.04em 0 0 var(--ink),
+      -0.04em 0 0 var(--ink), 0 -0.04em 0 var(--ink);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .comic-lift { transition: none; }
+}
+
 @keyframes fadeIn {
   from { opacity: 0; transform: translateY(16px); }
   to   { opacity: 1; transform: translateY(0); }
@@ -161,7 +215,7 @@
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background-color: #d8b892;
+  background-color: var(--tan);
   flex-shrink: 0;
 }
 
@@ -178,7 +232,7 @@
   top: 0;
   font-size: 14px;
   font-weight: 600;
-  color: #d8b892;
+  color: var(--brown);
   line-height: 1.75;
 }
 
@@ -191,7 +245,7 @@
 
 /* <pre> — background only; border/radius/margin live on CollapsibleCode's wrapper div */
 .mdx-body pre {
-  background-color: #ede8de;
+  background-color: var(--sand);
   overflow-x: auto;
 }
 
@@ -199,7 +253,7 @@
 .mdx-code-scroll,
 .mdx-body pre {
   scrollbar-width: thin;
-  scrollbar-color: #c8b89e #ede8de;
+  scrollbar-color: var(--tan) var(--sand);
 }
 .mdx-code-scroll::-webkit-scrollbar,
 .mdx-body pre::-webkit-scrollbar {
@@ -208,21 +262,21 @@
 }
 .mdx-code-scroll::-webkit-scrollbar-track,
 .mdx-body pre::-webkit-scrollbar-track {
-  background: #ede8de;
+  background: var(--sand);
   border-radius: 999px;
 }
 .mdx-code-scroll::-webkit-scrollbar-thumb,
 .mdx-body pre::-webkit-scrollbar-thumb {
-  background: #c8b89e;
+  background: var(--tan);
   border-radius: 999px;
 }
 .mdx-code-scroll::-webkit-scrollbar-thumb:hover,
 .mdx-body pre::-webkit-scrollbar-thumb:hover {
-  background: #a8957e;
+  background: var(--brown);
 }
 .mdx-code-scroll::-webkit-scrollbar-corner,
 .mdx-body pre::-webkit-scrollbar-corner {
-  background: #ede8de;
+  background: var(--sand);
 }
 
 /* figure wrapper from rehype-pretty-code: reset browser default margin (1em 40px) */
@@ -243,7 +297,7 @@
   font-weight: 600;
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: #a08878;
+  color: var(--brown);
 }
 
 /* <code> inside <pre>: display:grid is set inline by rehype-pretty-code;
@@ -272,28 +326,22 @@
   width: 1.2rem;
   margin-right: 1.5rem;
   text-align: right;
-  color: #a8957e;
+  color: var(--muted-foreground);
   font-size: 12px;
   user-select: none;
 }
 
 /* Inline code — parent is NOT a <pre> (rehype wraps in <span>) */
 .mdx-body :not(pre) > code {
-  background-color: #e8ddd0;
-  color: #7a5c3e;
-  border-radius: 5px;
+  background-color: var(--sand);
+  color: var(--brown);
+  border-radius: var(--radius-tag);
   padding: 2px 6px;
   font-size: 13.5px;
   font-family: ui-monospace, "SFMono-Regular", Menlo, Monaco, Consolas,
     "Liberation Mono", "Courier New", monospace;
 }
 /* ── 首頁腳踏車 Hero ─────────────────────────────────────────────── */
-
-.bike-hero,
-.bike-sheet {
-  --bike-ink: #2b2926;
-  --bike-red: #e04a2f;
-}
 
 .bike-stage {
   container-type: inline-size;
@@ -332,15 +380,15 @@
   font-size: clamp(28px, 4.2vmin, 54px);
   line-height: 1;
   white-space: nowrap;
-  color: #f7f4ee;
+  color: var(--background);
   -webkit-text-stroke: 0;
   paint-order: stroke fill;
   /* 外框跟著字級縮放，手機上字小時筆畫間的空隙才不會被填滿 */
   text-shadow:
-    -0.055em -0.055em 0 var(--bike-ink), 0.055em -0.055em 0 var(--bike-ink),
-    -0.055em 0.055em 0 var(--bike-ink), 0.055em 0.055em 0 var(--bike-ink),
-    0 0.075em 0 var(--bike-ink), 0.075em 0 0 var(--bike-ink),
-    -0.075em 0 0 var(--bike-ink), 0 -0.075em 0 var(--bike-ink);
+    -0.055em -0.055em 0 var(--ink), 0.055em -0.055em 0 var(--ink),
+    -0.055em 0.055em 0 var(--ink), 0.055em 0.055em 0 var(--ink),
+    0 0.075em 0 var(--ink), 0.075em 0 0 var(--ink),
+    -0.075em 0 0 var(--ink), 0 -0.075em 0 var(--ink);
   /* 外圈再一層底色，疊在線稿上時才不會跟同色的線條混在一起 */
   filter:
     drop-shadow(0.09em 0 0 var(--background)) drop-shadow(-0.09em 0 0 var(--background))
@@ -361,7 +409,7 @@
 }
 
 .bike-leader {
-  stroke: var(--bike-ink);
+  stroke: var(--ink);
   stroke-width: 1.5px;
   stroke-linecap: round;
   stroke-linejoin: round;
@@ -373,24 +421,24 @@
 
 svg[data-on] .bike-leader { opacity: 1; }
 svg[data-on] .bike-leader[data-dim] { opacity: 0.25; }
-svg[data-on] .bike-leader[data-active] { stroke: var(--bike-red); stroke-width: 2px; }
+svg[data-on] .bike-leader[data-active] { stroke: var(--red); stroke-width: 2px; }
 
 .bike-dot {
   position: absolute;
   width: 14px;
   height: 14px;
   margin: -7px 0 0 -7px;
-  border: 3px solid #fffdf9;
+  border: 3px solid var(--surface);
   border-radius: 50%;
-  background: var(--bike-ink);
-  box-shadow: 0 0 0 1.5px var(--bike-ink);
+  background: var(--ink);
+  box-shadow: 0 0 0 1.5px var(--ink);
   opacity: 0;
   transition: opacity 200ms ease, background-color 100ms;
 }
 
 .bike-dot[data-on] { opacity: 1; }
 .bike-dot[data-dim] { opacity: 0.25; }
-.bike-dot[data-active] { background: var(--bike-red); }
+.bike-dot[data-active] { background: var(--red); }
 
 .bike-label {
   position: absolute;
@@ -413,33 +461,31 @@ svg[data-on] .bike-leader[data-active] { stroke: var(--bike-red); stroke-width: 
   align-items: center;
   gap: 1px;
   padding: 0.45cqw 1cqw 0.5cqw;
-  border: 2px solid var(--bike-ink);
+  border: 2px solid var(--ink);
   border-radius: 14px;
-  background: #fffdf9;
-  color: var(--bike-ink);
+  background: var(--surface);
+  color: var(--ink);
   font-family: var(--font-open-huninn), system-ui, sans-serif;
   line-height: 1.15;
   white-space: nowrap;
   cursor: pointer;
-  box-shadow: 3px 3px 0 var(--bike-ink);
   transform: scale(0.6);
   transition: transform 260ms cubic-bezier(0.2, 1.5, 0.4, 1), background-color 100ms, color 100ms;
 }
 
 .bike-label[data-on] button { transform: scale(1); }
-.bike-label button:focus-visible { outline: 3px solid var(--bike-red); outline-offset: 3px; }
+.bike-label button:focus-visible { outline: 3px solid var(--red); outline-offset: 3px; }
 /* 跟著舞台縮放，出圖時估的標籤大小才準 */
 .bike-label button strong { font-size: clamp(11px, 1.2cqw, 17px); font-weight: 700; }
-.bike-label button span { font-size: clamp(9px, 0.8cqw, 12px); color: #8a8378; }
+.bike-label button span { font-size: clamp(9px, 0.8cqw, 12px); color: var(--muted-foreground); }
 .bike-label[data-active] { z-index: 10; }
-.bike-label[data-active] button { background: var(--bike-red); color: #fff; transform: scale(1.04); transition-duration: 100ms; }
+.bike-label[data-active] button { background: var(--red); color: #fff; transform: scale(1.04); transition-duration: 100ms; }
 .bike-label[data-active] button span { color: #ffe3dc; }
 
 @media (max-aspect-ratio: 1/1) {
   .bike-label button {
     padding: 4px 8px 5px;
     border-radius: 11px;
-    box-shadow: 2px 2px 0 var(--bike-ink);
   }
 
   .bike-label button strong { font-size: 12px; }
@@ -460,10 +506,9 @@ svg[data-on] .bike-leader[data-active] { stroke: var(--bike-red); stroke-width: 
   top: calc(100% + 8px);
   width: clamp(150px, var(--room), 260px);
   padding: 10px 12px 12px;
-  border: 2px solid var(--bike-ink);
-  border-radius: 12px;
-  background: #fffdf9;
-  box-shadow: 3px 3px 0 var(--bike-ink);
+  border: 2px solid var(--ink);
+  border-radius: var(--radius-box);
+  background: var(--surface);
   font-family: var(--font-open-huninn), system-ui, sans-serif;
   white-space: normal;
   animation: bike-panel-in 120ms ease-out;
@@ -478,9 +523,9 @@ svg[data-on] .bike-leader[data-active] { stroke: var(--bike-red); stroke-width: 
   from { opacity: 0; transform: translateY(-4px); }
 }
 
-.bike-card-part { margin: 0; font-size: 12px; color: var(--bike-red); font-weight: 700; }
-.bike-card-title { margin: 2px 0 4px; font-size: 22px; font-weight: 700; color: var(--bike-ink); line-height: 1.2; }
-.bike-card-desc { margin: 0 0 12px; font-size: 14px; color: #6b665e; line-height: 1.5; }
+.bike-card-part { margin: 0; font-size: 12px; color: var(--red); font-weight: 700; }
+.bike-card-title { margin: 2px 0 4px; font-size: 22px; font-weight: 700; color: var(--ink); line-height: 1.2; }
+.bike-card-desc { margin: 0 0 12px; font-size: 14px; color: var(--subtle); line-height: 1.5; }
 
 .bike-card-go {
   display: inline-flex;
@@ -489,13 +534,13 @@ svg[data-on] .bike-leader[data-active] { stroke: var(--bike-red); stroke-width: 
   min-height: 40px;
   padding: 0 16px;
   border-radius: 999px;
-  background: var(--bike-ink);
+  background: var(--ink);
   color: #fff;
   font-size: 15px;
   font-weight: 700;
 }
 
-.bike-card-go:focus-visible { outline: 3px solid var(--bike-red); outline-offset: 2px; }
+.bike-card-go:focus-visible { outline: 3px solid var(--red); outline-offset: 2px; }
 .bike-card-go-block { display: flex; width: 100%; min-height: 48px; }
 
 .bike-sheet {
@@ -505,10 +550,10 @@ svg[data-on] .bike-leader[data-active] { stroke: var(--bike-red); stroke-width: 
   bottom: 0;
   z-index: 20;
   padding: 22px 20px calc(20px + env(safe-area-inset-bottom));
-  border: 2px solid var(--bike-ink);
+  border: 2px solid var(--ink);
   border-bottom: 0;
-  border-radius: 22px 22px 0 0;
-  background: #fffdf9;
+  border-radius: var(--radius-card) var(--radius-card) 0 0;
+  background: var(--surface);
   font-family: var(--font-open-huninn), system-ui, sans-serif;
   transform: translateY(105%);
   visibility: hidden;
@@ -530,7 +575,7 @@ svg[data-on] .bike-leader[data-active] { stroke: var(--bike-red); stroke-width: 
   border-radius: 999px;
   font-size: 26px;
   line-height: 1;
-  color: var(--bike-ink);
+  color: var(--ink);
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -59,7 +59,7 @@ export function Navbar() {
         willChange: "transform",
       }}
     >
-      <nav className="flex items-center gap-1 rounded-[22px] border border-[#e7e1d7] bg-[rgba(251,249,244,0.95)] backdrop-blur-sm px-4 sm:px-6 py-4 h-[72px] w-full max-w-[380px]">
+      <nav className="flex items-center gap-1 comic rounded-card bg-surface/95 backdrop-blur-sm px-4 sm:px-6 py-4 h-[72px] w-full max-w-[380px]">
 
         {/* Home icon with its own underline */}
         <Link
@@ -67,9 +67,9 @@ export function Navbar() {
           className="relative flex items-center justify-center w-11 h-11 shrink-0 mr-3"
           aria-label="Home"
         >
-          <Home size={20} className="text-[#3f3d39]" />
+          <Home size={20} className="text-foreground" />
           <span
-            className="absolute bottom-0 left-2 right-2 h-0.5 rounded-full bg-[#18181b]"
+            className="absolute bottom-0 left-2 right-2 h-[3px] rounded-full bg-red"
             style={{
               opacity: isHome ? 1 : 0,
               transition: "opacity 0.25s ease",
@@ -84,7 +84,7 @@ export function Navbar() {
               key={href}
               href={href}
               {...(external && { target: "_blank", rel: "noopener noreferrer" })}
-              className="flex-1 flex items-center justify-center px-3 py-2 font-[family-name:var(--font-open-huninn)] text-[13.5px] font-semibold text-[#52525c] hover:text-[#3f3d39] transition-colors"
+              className="flex-1 flex items-center justify-center px-3 py-2 font-[family-name:var(--font-open-huninn)] text-[13.5px] font-semibold text-subtle hover:text-foreground transition-colors"
             >
               {label}
             </Link>
@@ -97,7 +97,7 @@ export function Navbar() {
             GPU-composited: only transform + opacity change.
           */}
           <span
-            className="absolute bottom-[-4px] h-0.5 rounded-full bg-[#18181b] pointer-events-none"
+            className="absolute bottom-[-4px] h-[3px] rounded-full bg-red pointer-events-none"
             style={{
               left: "12px",
               width: "calc(33.333% - 24px)",

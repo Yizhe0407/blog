@@ -9,8 +9,7 @@ export default function NotesPage() {
       {/* Page title */}
       <div className="text-center pt-8 pb-6">
         <h1
-          className="text-[52px] sm:text-[72px] lg:text-[100px] font-extrabold uppercase tracking-[-0.06em] sm:tracking-[-0.1em] lg:tracking-[-0.13em] leading-none mix-blend-multiply text-[#3f3d39]"
-          style={{ fontFamily: "var(--font-comic-relief)" }}
+          className="text-[52px] sm:text-[72px] lg:text-[100px] comic-title uppercase leading-none"
         >
           NOTES
         </h1>

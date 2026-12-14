@@ -17,13 +17,13 @@ export default function HomePage() {
         {/* top-right tagline */}
         <div className="absolute top-[100px] sm:top-[140px] right-8 sm:right-24 max-w-[180px] sm:max-w-[240px] flex flex-col gap-2 text-right pointer-events-none">
           <p
-            className="text-[18px] sm:text-[24px] font-extrabold leading-tight text-[#3f3d39]"
+            className="text-[18px] sm:text-[24px] font-extrabold leading-tight text-foreground"
             style={{ fontFamily: "var(--font-comic-relief)" }}
           >
             Ideas, assembled.
           </p>
           <p
-            className="text-[12px] sm:text-[14px] font-normal leading-relaxed text-[#6b665e]"
+            className="text-[12px] sm:text-[14px] font-normal leading-relaxed text-subtle"
             style={{ fontFamily: "var(--font-comic-relief)" }}
           >
             A blog where scattered thoughts come together — just like a bike.
@@ -33,7 +33,7 @@ export default function HomePage() {
         {/* bottom-left tagline */}
         <div className="absolute bottom-12 sm:bottom-16 left-8 sm:left-24 max-w-[160px] sm:max-w-[220px] flex flex-col gap-1 pointer-events-none">
           <p
-            className="text-[18px] sm:text-[22px] font-extrabold leading-tight text-[#3f3d39]"
+            className="text-[18px] sm:text-[22px] font-extrabold leading-tight text-foreground"
             style={{ fontFamily: "var(--font-comic-relief)" }}
           >
             Ride.
@@ -43,7 +43,7 @@ export default function HomePage() {
             Reflect.
           </p>
           <p
-            className="text-[12px] sm:text-[13px] font-normal leading-relaxed text-[#6b665e]"
+            className="text-[12px] sm:text-[13px] font-normal leading-relaxed text-subtle"
             style={{ fontFamily: "var(--font-comic-relief)" }}
           >
             Notes from someone who thinks on two wheels.
@@ -53,7 +53,7 @@ export default function HomePage() {
         {/* scroll hint */}
         <div className="absolute bottom-8 right-1/2 translate-x-1/2 pointer-events-none">
           <svg
-            className="animate-bounce"
+            className="animate-bounce text-muted-foreground"
             width="20"
             height="20"
             viewBox="0 0 20 20"
@@ -62,7 +62,7 @@ export default function HomePage() {
           >
             <path
               d="M10 3v14M4 11l6 6 6-6"
-              stroke="#c5bdb2"
+              stroke="currentColor"
               strokeWidth="1.5"
               strokeLinecap="round"
               strokeLinejoin="round"
@@ -74,12 +74,12 @@ export default function HomePage() {
       <section className="mx-auto max-w-[1440px] px-5 sm:px-8 md:px-12 lg:px-[72px] pb-16">
         <div className="mb-6 flex items-center gap-1.5">
           <span
-            className="inline-block rounded-[5px] bg-[#d8b892] px-2 py-0.5 text-base font-semibold capitalize text-white leading-[1.4]"
+            className="inline-block px-2 py-0.5 text-base capitalize leading-[1.4] rounded-tag border-[1.5px] border-ink bg-tan font-bold text-ink"
           >
             Latest
           </span>
           <span
-            className="text-base font-semibold capitalize text-[#3f3d39] leading-[1.4]"
+            className="text-base font-semibold capitalize text-foreground leading-[1.4]"
           >
             Posted
           </span>

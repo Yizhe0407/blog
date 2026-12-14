@@ -34,13 +34,12 @@ export default function TopicsPage() {
       {/* Page title */}
       <div className="text-center pt-8 pb-10">
         <h1
-          className="text-[52px] sm:text-[72px] lg:text-[100px] font-extrabold uppercase tracking-[-0.06em] sm:tracking-[-0.1em] lg:tracking-[-0.13em] leading-none mix-blend-multiply text-[#3f3d39]"
-          style={{ fontFamily: "var(--font-comic-relief)" }}
+          className="text-[52px] sm:text-[72px] lg:text-[100px] comic-title uppercase leading-none"
         >
           TOPICS
         </h1>
         <p
-          className="mt-3 text-[15px] text-[#a09890]"
+          className="mt-4 text-[15px] text-muted-foreground"
         >
           {categories.length} topics · {categories.reduce((s, c) => s + c.count, 0)} notes
         </p>
@@ -52,19 +51,19 @@ export default function TopicsPage() {
           const Icon: LucideIcon = ICON_MAP[cat.name.toLowerCase()] ?? Tag
           return (
             <Link key={cat.name} href={`/topics/${cat.name}`} className="group block w-[calc(50%-10px)] sm:w-[calc(33.333%-14px)] lg:w-[calc(25%-15px)]">
-              <div className="flex flex-col items-center justify-center gap-3 h-[152px] rounded-[12px] border border-[#e2d8c8] bg-[#f0e7db] transition-colors duration-200 group-hover:bg-[#d9b893] group-hover:border-transparent">
+              <div className="flex flex-col items-center justify-center gap-3 h-[152px] comic comic-lift rounded-box bg-surface group-hover:bg-red">
                 <Icon
                   size={36}
-                  className="text-[#8b6b4a] transition-colors duration-200 group-hover:text-white"
+                  className="text-brown transition-colors duration-200 group-hover:text-white"
                 />
                 <div className="flex flex-col items-center gap-0.5">
                   <span
-                    className="text-[16px] font-medium capitalize text-[#6b665e] transition-colors duration-200 group-hover:text-white"
+                    className="text-[16px] font-bold capitalize text-foreground transition-colors duration-200 group-hover:text-white"
                   >
                     {cat.name}
                   </span>
                   <span
-                    className="text-[12px] text-[#a09890] transition-colors duration-200 group-hover:text-white/80"
+                    className="text-[12px] text-muted-foreground transition-colors duration-200 group-hover:text-white/80"
                   >
                     {cat.count} {cat.count === 1 ? "note" : "notes"}
                   </span>

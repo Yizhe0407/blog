@@ -19,26 +19,25 @@ export default async function TopicPage({ params }: Props) {
     <div className="mx-auto max-w-[1440px] px-5 sm:px-8 md:px-12 lg:px-[72px] pb-16">
       {/* Breadcrumb */}
       <nav
-        className="flex items-center gap-1.5 pt-10 text-[13px] text-[#a09890]"
+        className="flex items-center gap-1.5 pt-10 text-[13px] text-muted-foreground"
         aria-label="Breadcrumb"
       >
-        <Link href="/topics" className="hover:text-[#6b665e] transition-colors">
+        <Link href="/topics" className="hover:text-red transition-colors">
           Topics
         </Link>
-        <ChevronRight size={12} className="shrink-0 text-[#c8c0b5]" aria-hidden="true" />
-        <span className="capitalize text-[#6b665e]">{slug}</span>
+        <ChevronRight size={12} className="shrink-0 text-line" aria-hidden="true" />
+        <span className="capitalize text-subtle">{slug}</span>
       </nav>
 
       {/* Page title */}
       <div className="text-center pt-6 pb-10">
         <h1
-          className="text-[52px] sm:text-[72px] lg:text-[100px] font-extrabold uppercase tracking-[-0.06em] sm:tracking-[-0.1em] lg:tracking-[-0.13em] leading-none mix-blend-multiply text-[#3f3d39]"
-          style={{ fontFamily: "var(--font-comic-relief)" }}
+          className="text-[52px] sm:text-[72px] lg:text-[100px] comic-title uppercase leading-none"
         >
           {slug}
         </h1>
         <p
-          className="mt-3 text-[15px] text-[#a09890]"
+          className="mt-4 text-[15px] text-muted-foreground"
         >
           {posts.length} {posts.length === 1 ? "note" : "notes"}
         </p>

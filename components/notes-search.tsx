@@ -22,17 +22,17 @@ export function NotesSearch({ posts }: { posts: Post[] }) {
     <>
       {/* Search bar */}
       <div className="mx-auto max-w-[736px] mb-10">
-        <div className="flex items-center gap-2 rounded-[10px] border border-[#e7e1d7] bg-[rgba(251,249,244,0.93)] px-4 py-3">
-          <Search size={18} className="text-[rgba(60,60,67,0.6)] shrink-0" />
+        <div className="flex items-center gap-2 comic rounded-box bg-surface px-4 py-3 transition-colors focus-within:border-red">
+          <Search size={18} className="text-muted-foreground shrink-0" />
           <input
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="搜尋標題、摘要、分類…"
-            className="flex-1 bg-transparent text-[17px] text-[#3f3d39] placeholder:text-[rgba(60,60,67,0.6)] outline-none [&::-webkit-search-cancel-button]:hidden"
+            className="flex-1 bg-transparent text-[17px] text-foreground placeholder:text-muted-foreground outline-none [&::-webkit-search-cancel-button]:hidden"
           />
           {query && (
-            <button onClick={() => setQuery("")} className="text-[rgba(60,60,67,0.5)] hover:text-[#3f3d39] transition-colors">
+            <button onClick={() => setQuery("")} className="text-muted-foreground hover:text-red transition-colors">
               <X size={16} />
             </button>
           )}
@@ -48,7 +48,7 @@ export function NotesSearch({ posts }: { posts: Post[] }) {
         </div>
       ) : (
         <p
-          className="text-center text-[#9b9189] text-[16px] py-16"
+          className="text-center text-muted-foreground text-[16px] py-16"
         >
           找不到符合「{query}」的文章。
         </p>

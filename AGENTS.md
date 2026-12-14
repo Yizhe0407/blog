@@ -86,7 +86,8 @@ pnpm clean:bike -- <上次部署的 ref>     # 新版部署後刪掉 R2 上舊�
 ## 實作守則
 - 非必要不要加入 `"use client"`；先以 Server Components 為預設。
 - 匯入路徑使用 `@/*` alias。
-- 沿用現有視覺語言（暖色系、圓角、Khula/Noto Sans/Inter 字型組合）。
+- 沿用現有視覺語言：線稿漫畫風，墨色 2px 粗框、不加陰影（`comic`、`comic-lift`、`comic-title`，在 `app/globals.css`），暖色底、紅色當互動強調色；字型是 jf-openhuninn（內文）與 Comic Relief（大標）。
+- 顏色與圓角只用 `globals.css` 的 token（`ink`、`red`、`tan`、`brown`、`sand`、`line`、`surface`、`subtle`、`prose`；`rounded-tag`／`box`／`card`），不寫死色碼。
 - 外部連結一律加 `target="_blank"` 與 `rel="noopener noreferrer"`。
 - 優先小步修改，避免無關重構。
 
@@ -113,3 +114,21 @@ pnpm clean:bike -- <上次部署的 ref>     # 新版部署後刪掉 R2 上舊�
 - 優先維持現有 API 與 UI 行為。
 - 若需引入新依賴，必須有明確必要性並與現有技術棧相容。
 - 文件、註解與 commit 訊息建議使用繁體中文，方便專案維護一致性。
+
+<!-- BEGIN:nextjs-agent-rules -->
+
+## This is NOT the Next.js you know
+
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+
+This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+
+<!-- END:nextjs-agent-rules -->
+
+<!-- BEGIN:nextjs-agent-upgrade -->
+
+## Next.js upgrade reminders
+
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+
+<!-- END:nextjs-agent-upgrade -->

@@ -11,7 +11,7 @@ export function Footer() {
             aria-label={label}
             target="_blank"
             rel="noopener noreferrer"
-            className="text-[#8b6b4a] hover:text-[#3f3d39] transition-colors"
+            className="text-brown hover:text-red transition-colors"
           >
             <Icon size={24} />
           </a>
@@ -19,7 +19,7 @@ export function Footer() {
       </div>
 
       <p
-        className="text-[#6b665e] text-[15px] text-center"
+        className="text-subtle text-[15px] text-center"
       >
         Copyright &copy; 2026 Liao Yizhe &mdash; All rights reserved
       </p>

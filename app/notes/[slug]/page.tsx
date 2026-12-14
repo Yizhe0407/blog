@@ -31,25 +31,25 @@ export default async function PostPage({ params }: Props) {
       {/* ── Full-width header ─────────────────────────────────────────── */}
       <div className="mb-8 max-w-[820px] mx-auto xl:max-w-none xl:mx-0">
         <span
-          className="inline-flex items-center rounded-[3px] bg-[#d8b892] px-2 py-0.5 text-xs font-normal capitalize text-white mb-4"
+          className="inline-flex items-center px-2 py-0.5 text-xs capitalize mb-4 rounded-tag border-[1.5px] border-ink bg-tan font-bold text-ink"
         >
           {meta.category}
         </span>
 
         <h1
-          className="text-[30px] font-bold text-[#3f3d39] leading-[1.35] capitalize mb-3"
+          className="text-[30px] font-bold text-foreground leading-[1.35] capitalize mb-3"
         >
           {meta.title}
         </h1>
 
         <div
-          className="flex items-center gap-3 text-[#a09890] text-[12.5px] mb-7"
+          className="flex items-center gap-3 text-muted-foreground text-[12.5px] mb-7"
         >
           <span className="flex items-center gap-1.5">
             <Calendar size={11} />
             {meta.date}
           </span>
-          <span className="w-px h-3 bg-[#c8c0b5]" aria-hidden="true" />
+          <span className="w-px h-3 bg-line" aria-hidden="true" />
           <span className="flex items-center gap-1.5">
             <Clock size={11} />
             {meta.readTime}
@@ -57,7 +57,7 @@ export default async function PostPage({ params }: Props) {
         </div>
 
         {/* Cover image — 16:9 ratio, side margins for breathing room */}
-        <div className="mx-4 sm:mx-10 md:mx-16 lg:mx-28 aspect-video rounded-[16px] overflow-hidden bg-[#e2d5c3] border border-[#e2d8c8]">
+        <div className="mx-4 sm:mx-10 md:mx-16 lg:mx-28 aspect-video comic rounded-card overflow-hidden bg-sand">
           {meta.coverImage && (
             <Image
               src={meta.coverImage}
@@ -100,9 +100,9 @@ export default async function PostPage({ params }: Props) {
 
           {related.length > 0 && (
             <section className="mt-16">
-              <hr className="border-[#e2d8c8] mb-8" />
+              <hr className="border-line mb-8" />
               <h2
-                className="text-[22px] font-semibold text-[#3f3d39] capitalize mb-6"
+                className="text-[22px] font-semibold text-foreground capitalize mb-6"
               >
                 See related posts
               </h2>

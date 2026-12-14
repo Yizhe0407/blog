@@ -18,7 +18,7 @@ export function useMDXComponents(components: MDXComponents): MDXComponents {
     h1: ({ children }) => (
       <h1
         id={headingId(children)}
-        className="scroll-mt-[140px] text-[28px] font-bold text-[#3f3d39] leading-[1.35] mt-12 mb-5"
+        className="scroll-mt-[140px] text-[28px] font-bold text-foreground leading-[1.35] mt-12 mb-5"
       >
         {children}
       </h1>
@@ -27,7 +27,7 @@ export function useMDXComponents(components: MDXComponents): MDXComponents {
     h2: ({ children }) => (
       <h2
         id={headingId(children)}
-        className="scroll-mt-[140px] text-[21px] font-bold text-[#3f3d39] leading-[1.4] mt-10 mb-4 pb-2.5 border-b border-[#e2d8c8]"
+        className="scroll-mt-[140px] text-[21px] font-bold text-foreground leading-[1.4] mt-10 mb-4 pb-2.5 border-b border-line"
       >
         {children}
       </h2>
@@ -36,7 +36,7 @@ export function useMDXComponents(components: MDXComponents): MDXComponents {
     h3: ({ children }) => (
       <h3
         id={headingId(children)}
-        className="scroll-mt-[140px] text-[17px] font-semibold text-[#52525c] leading-[1.5] mt-7 mb-3"
+        className="scroll-mt-[140px] text-[17px] font-semibold text-prose leading-[1.5] mt-7 mb-3"
       >
         {children}
       </h3>
@@ -44,7 +44,7 @@ export function useMDXComponents(components: MDXComponents): MDXComponents {
 
     p: ({ children }) => (
       <p
-        className="text-[16px] text-[#52525c] leading-[1.8] mb-5"
+        className="text-[16px] text-prose leading-[1.8] mb-5"
       >
         {children}
       </p>
@@ -69,15 +69,15 @@ export function useMDXComponents(components: MDXComponents): MDXComponents {
 
     li: ({ children }) => (
       <li
-        className="mdx-li relative text-[16px] text-[#52525c] leading-[1.75] pl-6"
+        className="mdx-li relative text-[16px] text-prose leading-[1.75] pl-6"
       >
         {children}
       </li>
     ),
 
     blockquote: ({ children }) => (
-      <blockquote className="relative my-6 rounded-r-[10px] border-l-[3px] border-[#d8b892] bg-[#f0ebe3] pl-5 pr-5 py-4">
-        <div className="text-[15.5px] italic text-[#6b665e] leading-[1.75]">
+      <blockquote className="relative my-6 rounded-box border-2 border-l-[6px] border-ink bg-sand pl-5 pr-5 py-4">
+        <div className="text-[15.5px] italic text-subtle leading-[1.75]">
           {children}
         </div>
       </blockquote>
@@ -108,12 +108,12 @@ export function useMDXComponents(components: MDXComponents): MDXComponents {
       )
     },
 
-    hr: () => <hr className="my-10 border-[#e2d8c8]" />,
+    hr: () => <hr className="my-10 border-line" />,
 
     a: ({ href, children }) => (
       <a
         href={href}
-        className="text-[#8b6b4a] underline underline-offset-2 decoration-[#d8b892] hover:text-[#3f3d39] hover:decoration-[#8b6b4a] transition-colors"
+        className="text-brown underline underline-offset-2 decoration-tan hover:text-red hover:decoration-red transition-colors"
       >
         {children}
       </a>
@@ -124,12 +124,12 @@ export function useMDXComponents(components: MDXComponents): MDXComponents {
       <img
         src={src}
         alt={alt ?? ""}
-        className="my-6 w-full rounded-xl border border-[#e2d8c8] object-cover"
+        className="my-6 w-full comic rounded-box object-cover"
       />
     ),
 
     table: ({ children }) => (
-      <div className="my-6 w-full overflow-x-auto rounded-xl border border-[#e2d8c8]">
+      <div className="my-6 w-full overflow-x-auto comic rounded-box bg-surface">
         <table className="w-full text-[14.5px]">
           {children}
         </table>
@@ -137,17 +137,17 @@ export function useMDXComponents(components: MDXComponents): MDXComponents {
     ),
 
     thead: ({ children }) => (
-      <thead className="bg-[#efe7db] text-[#3f3d39]">{children}</thead>
+      <thead className="bg-sand text-foreground">{children}</thead>
     ),
 
     th: ({ children }) => (
-      <th className="px-4 py-3 text-left font-semibold text-[13px] uppercase tracking-wide text-[#6b665e]">
+      <th className="px-4 py-3 text-left font-semibold text-[13px] uppercase tracking-wide text-subtle">
         {children}
       </th>
     ),
 
     td: ({ children }) => (
-      <td className="border-t border-[#e2d8c8] px-4 py-3 text-[#52525c]">
+      <td className="border-t border-line px-4 py-3 text-prose">
         {children}
       </td>
     ),

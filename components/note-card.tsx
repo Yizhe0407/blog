@@ -7,7 +7,7 @@ export function NoteCard({ post, priority = false }: { post: Post; priority?: bo
   return (
     <Link href={`/notes/${post.slug}`} className="group block">
       {/* Image — standalone rounded box, no relation to a "card" container */}
-      <div className="aspect-[3/2] w-full rounded-[20px] overflow-hidden bg-[#efe7db] border border-[#e2d8c8]">
+      <div className="aspect-[3/2] w-full comic comic-lift rounded-card overflow-hidden bg-sand">
         {post.coverImage && (
           <Image
             src={post.coverImage}
@@ -23,26 +23,26 @@ export function NoteCard({ post, priority = false }: { post: Post; priority?: bo
       {/* Content floats below the image on the page background */}
       <div className="mt-8">
         {/* Category badge */}
-        <span className="inline-flex items-center rounded-[3px] bg-[#d8b892] px-2 py-1 text-[12px] leading-none capitalize text-white">
+        <span className="inline-flex items-center px-2 py-1 text-[12px] leading-none capitalize rounded-tag border-[1.5px] border-ink bg-tan font-bold text-ink">
           {post.category}
         </span>
 
         {/* Title */}
-        <h2 className="mt-1 text-[27px] font-semibold leading-[1.4] capitalize text-[#3f3d39] line-clamp-2">
+        <h2 className="mt-1 text-[27px] font-semibold leading-[1.4] capitalize text-foreground transition-colors group-hover:text-red line-clamp-2">
           {post.title}
         </h2>
 
         {/* Meta row */}
-        <div className="mt-7 flex items-center gap-2 text-[12px] capitalize text-[#777]">
+        <div className="mt-7 flex items-center gap-2 text-[12px] capitalize text-muted-foreground">
           <Calendar size={12} className="shrink-0" />
           <span>{post.date}</span>
-          <span className="h-3 w-px bg-[#c8c0b5]" aria-hidden="true" />
+          <span className="h-3 w-px bg-line" aria-hidden="true" />
           <Clock size={12} className="shrink-0" />
           <span>{post.readTime}</span>
         </div>
 
         {/* Excerpt */}
-        <p className="mt-4 text-[15px] text-[#6b665e] leading-[1.5] line-clamp-2">
+        <p className="mt-4 text-[15px] text-subtle leading-[1.5] line-clamp-2">
           {post.excerpt}
         </p>
       </div>
