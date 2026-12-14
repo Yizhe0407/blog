@@ -1,6 +1,7 @@
 import type { Metadata } from "next"
 import { Comic_Relief } from "next/font/google"
 import localFont from "next/font/local"
+import Script from "next/script"
 import { Navbar } from "@/components/navbar"
 import { Footer } from "@/components/footer"
 import { PageTransition } from "@/components/page-transition"
@@ -40,6 +41,11 @@ export default function RootLayout({
           <PageTransition>{children}</PageTransition>
         </main>
         <Footer />
+        <Script
+          src="https://umami.yizhe.dev/script.js"
+          data-website-id="c80974fa-589f-44c0-a999-4638d3e9b1a8"
+          data-domains="blog.yizhe.dev"
+        />
       </body>
     </html>
   )
