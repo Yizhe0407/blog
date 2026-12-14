@@ -157,6 +157,19 @@ bpy.ops.object.origin_set(type="ORIGIN_GEOMETRY", center="BOUNDS")
 HOME = {o.name: o.location.copy() for o in meshes}
 HROT = {o.name: Euler(o.rotation_euler) for o in meshes}
 
+
+def hull(o):
+    bm = bmesh.new()
+    bm.from_mesh(o.data)
+    geom = bmesh.ops.convex_hull(bm, input=bm.verts)["geom"]
+    pts = [v.co.copy() for v in geom if isinstance(v, bmesh.types.BMVert)]
+    bm.free()
+    return pts
+
+
+# 取景要對齊看得到的線稿；外框盒的角常常離零件很遠，車子會被擠偏又縮小
+HULL = {o.name: hull(o) for o in meshes}
+
 # 面數很高的傳動零件只畫輪廓，不然線稿會糊成黑塊
 for n in ("飛輪", "鏈條", "大盤", "後變"):
     la = bpy.data.objects[n].lineart
@@ -320,7 +333,7 @@ def paint(mat_for):
 def frame_camera(k):
     ax, ay, elev, lens = CAM(k)
     cam.data.lens = lens
-    pts = [o.matrix_world @ Vector(b) for o in meshes for b in o.bound_box]
+    pts = [o.matrix_world @ p for o in meshes for p in HULL[o.name]]
     lo = Vector([min(p[i] for p in pts) for i in range(3)])
     hi = Vector([max(p[i] for p in pts) for i in range(3)])
     c = (lo + hi) / 2
@@ -328,26 +341,34 @@ def frame_camera(k):
     e = M.radians(elev)
     dirv = Vector((d.x * M.cos(e), d.y * M.cos(e), M.sin(e)))
     rot = (-dirv).to_track_quat("-Z", "Y")
-    mx, my = (0.07, 0.12) if TALL else (0.08, 0.14)
+    inv = rot.to_matrix().transposed()
+    fx = lens / 36
+    fy = fx * W / H
+    # 手機版的第 0 格要夾在上下兩段文案之間，左右多留一點
+    mx, my = (0.135, 0.12) if TALL else (0.08, 0.14)
 
-    def place(dist):
-        cam.location = c + dirv * dist
-        cam.rotation_euler = rot.to_euler()
-        bpy.context.view_layer.update()
-        return [world_to_camera_view(s, cam, p) for p in pts]
+    # 鏡頭在 c + dirv * dist、朝 -dirv 看，點在鏡頭座標的深度是 dist - u.z
+    def project(us, dist):
+        return [(0.5 + u.x / (dist - u.z) * fx, 0.5 + u.y / (dist - u.z) * fy, dist - u.z) for u in us]
 
-    for _ in range(4):
+    # 近處與遠處的點平移量不同，置中要反覆修正
+    for _ in range(30):
+        us = [inv @ (p - c) for p in pts]
         a, b = 30.0, 3000.0
         for _ in range(36):
             m = (a + b) / 2
-            ok = all(mx < v.x < 1 - mx and my < v.y < 1 - my and v.z > 0 for v in place(m))
+            ok = all(mx < x < 1 - mx and my < y < 1 - my and z > 0 for x, y, z in project(us, m))
             a, b = (a, m) if ok else (m, b)
-        vs = place(b)
-        ox = (min(v.x for v in vs) + max(v.x for v in vs)) / 2 - 0.5
-        oy = (min(v.y for v in vs) + max(v.y for v in vs)) / 2 - 0.5
+        vs = project(us, b)
+        ox = (min(v[0] for v in vs) + max(v[0] for v in vs)) / 2 - 0.5
+        oy = (min(v[1] for v in vs) + max(v[1] for v in vs)) / 2 - 0.5
+        if abs(ox) < 5e-4 and abs(oy) < 5e-4:
+            break
         w = b * 36 / lens
         c = c + rot.to_matrix() @ Vector((ox * w, oy * w * H / W, 0))
-    place(b)
+    cam.location = c + dirv * b
+    cam.rotation_euler = rot.to_euler()
+    bpy.context.view_layer.update()
 
 
 def set_pose(k):

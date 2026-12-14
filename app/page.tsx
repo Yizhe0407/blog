@@ -15,7 +15,7 @@ export default function HomePage() {
         spots={spots}
       >
         {/* top-right tagline */}
-        <div className="absolute top-[100px] sm:top-[140px] right-8 sm:right-24 max-w-[180px] sm:max-w-[240px] flex flex-col gap-2 text-right pointer-events-none">
+        <div className="absolute top-[128px] sm:top-[140px] right-8 sm:right-24 portrait:relative portrait:inset-auto portrait:row-start-1 portrait:justify-self-end portrait:mt-[128px] portrait:mr-8 sm:portrait:mr-24 max-w-[180px] sm:max-w-[240px] flex flex-col gap-2 text-right pointer-events-none">
           <p
             className="text-[18px] sm:text-[24px] font-extrabold leading-tight text-foreground"
             style={{ fontFamily: "var(--font-comic-relief)" }}
@@ -31,7 +31,7 @@ export default function HomePage() {
         </div>
 
         {/* bottom-left tagline */}
-        <div className="absolute bottom-12 sm:bottom-16 left-8 sm:left-24 max-w-[160px] sm:max-w-[220px] flex flex-col gap-1 pointer-events-none">
+        <div className="absolute bottom-12 sm:bottom-16 left-8 sm:left-24 portrait:relative portrait:inset-auto portrait:row-start-3 portrait:justify-self-start portrait:mb-12 sm:portrait:mb-16 portrait:ml-8 sm:portrait:ml-24 max-w-[160px] sm:max-w-[220px] flex flex-col gap-1 pointer-events-none">
           <p
             className="text-[18px] sm:text-[22px] font-extrabold leading-tight text-foreground"
             style={{ fontFamily: "var(--font-comic-relief)" }}

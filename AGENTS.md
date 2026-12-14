@@ -55,6 +55,7 @@ pnpm clean:bike -- <上次部署的 ref>     # 新版部署後刪掉 R2 上舊�
 	- 線稿是 Blender Grease Pencil 匯出的向量筆畫，用 WebGL2 畫（`lib/bike-strokes.ts`，編解碼在 `lib/bike-strokes-codec.ts`）。
 	- 所有檔案都在 R2：`img.yizhe.dev/hero/bike/{wide,tall}/`，檔名帶內容雜湊（命名在 `lib/bike-files.ts`），一年 immutable 快取；網站只透過 generated 模組裡的 `files` 對照表找實際檔名。
 	- 筆畫包 `sNN.bin` 內容已是 brotli，上傳時帶 `Content-Encoding: br`。
+	- 手機（直式）版面是三列 grid：上方標語、車子、下方標語。車子依第 0 格墨線範圍（generated 的 `ink`）在中間那列置中，矮螢幕會縮小，上下至少各留 24px（`globals.css` 的 `.bike-row`／`.bike-stage`）。桌機與橫放仍是文案絕對定位在角落。
 	- 第 0 格點陣圖由 SSR 輸出當 poster；`prefers-reduced-motion`、省流量、2G 或沒有 WebGL2 時只顯示拆好的最後一格（點陣圖加 `hl-<熱區>.avif` 高亮、`idmap.png` 判定）。
 	- hover 的紅色填色與點擊判定讀 `fill.png`（idmap 縮半），要畫進 canvas 讀像素，所以用 CORS 載入；筆畫包用 `fetch` 也是跨網域。`img.yizhe.dev` 要對 `/hero/bike/*` 固定回 `Access-Control-Allow-Origin: *`（Cloudflare Response Header Transform Rule）：R2 依 Origin 回的 CORS 標頭會被 Cloudflare 快取混用，不可靠。
 	- `img.yizhe.dev` 開著防盜連：Referer 不是 yizhe.dev（包含 localhost）讀圖片會 403，所以 Hero 的 `<img>` 與 `Image` 都設 `referrerPolicy="no-referrer"`。
@@ -65,8 +66,8 @@ pnpm clean:bike -- <上次部署的 ref>     # 新版部署後刪掉 R2 上舊�
 	- 說明框打開時才量它的大小，決定往上或往下展開（`panelUp`）。
 	- 候選代表點是出圖時從 `focus.png` 算的 pole of inaccessibility（`scripts/build-bike-sequence.mjs` 的 `anchorPoints`），存在 `lib/bike-sequence.generated.ts`。
 - 出圖流程（`pnpm bake:bike`，`scripts/bake-bike.mjs` 串起來）：
-	- `scripts/render-bike-frames.py`：Blender 出點陣母片（全部格數，用來算裁切範圍與擬聲字位置）、高亮圖、`idmap.png`、`focus.png`（只塗每個熱區的代表零件）與筆畫 JSON。
-	- `scripts/build-bike-sequence.mjs`：只把第 0 格與最後一格轉成 AVIF/WebP、算代表點，產生 `lib/bike-sequence.generated.ts`。
+	- `scripts/render-bike-frames.py`：每格依零件的凸包頂點取景並反覆修正到置中（不用外框盒，外框盒的角離零件太遠會讓車子偏移縮小）；出點陣母片（全部格數，用來算裁切範圍與擬聲字位置）、高亮圖、`idmap.png`、`focus.png`（只塗每個熱區的代表零件）與筆畫 JSON。
+	- `scripts/build-bike-sequence.mjs`：只把第 0 格與最後一格轉成 AVIF/WebP、算代表點與第 0 格墨線範圍，產生 `lib/bike-sequence.generated.ts`。
 	- `scripts/build-bike-strokes.mjs`：打包筆畫、輸出 `fill.png`，產生 `lib/bike-strokes.generated.ts`。
 	- 兩個 generated 檔不要手改。
 - 熱區設定在 `scripts/bike-hotspots.json`：每個熱區的零件、代表零件（`focus`）、判定色與擬聲字。

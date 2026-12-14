@@ -292,12 +292,14 @@ async function encode(src, crop, width, quality, background, format = "avif") {
     : scaled.webp({ quality: quality + 16, effort: 6, smartSubsample: true }).toBuffer()
 }
 
+async function readInk(file) {
+  const { data, info } = await sharp(file).ensureAlpha().extractChannel(3).raw().toBuffer({ resolveWithObject: true })
+  return inkBounds(data, info.width, info.height)
+}
+
 async function findCrop(inDir, names, width, height) {
   const boxes = []
-  for (const name of names) {
-    const { data, info } = await sharp(path.join(inDir, name)).ensureAlpha().extractChannel(3).raw().toBuffer({ resolveWithObject: true })
-    boxes.push(inkBounds(data, info.width, info.height))
-  }
+  for (const name of names) boxes.push(await readInk(path.join(inDir, name)))
   return cropRegion(boxes, CROP_PAD, width, height)
 }
 
@@ -319,6 +321,7 @@ async function buildLayout(layout, opts, config, entries) {
   const meta = await sharp(path.join(inDir, files[0])).metadata()
   const highlights = config.hotspots.map((s) => `hl-${s.key}.png`)
   const crop = await findCrop(inDir, [...files, ...highlights], meta.width, meta.height)
+  const [ix0, iy0, ix1, iy1] = await readInk(path.join(inDir, files[0]))
   console.log(`${LOG} ${layout}：${files.length} 張 ${meta.width}x${meta.height}，裁切 ${crop.width}x${crop.height}`)
   const widths = opts.widths[layout].filter((w) => w <= crop.width)
   if (widths.length !== opts.widths[layout].length) console.warn(`${LOG} ${layout} 略過大於裁切寬度的尺寸`)
@@ -369,6 +372,8 @@ async function buildLayout(layout, opts, config, entries) {
       height: meta.height,
       widths,
       crop: [crop.left / meta.width, crop.top / meta.height, (crop.left + crop.width) / meta.width, (crop.top + crop.height) / meta.height].map(round4),
+      // 第 0 格墨線範圍，首頁直式版面靠它把車子放在上下文案正中間
+      ink: [ix0 / meta.width, iy0 / meta.height, (ix1 + 1) / meta.width, (iy1 + 1) / meta.height].map(round4),
       idmap: [idW, idH],
       hotspots: config.hotspots.map((s) => ({ key: s.key, box: unionBox(last, s.parts).map(round4), anchors: anchors[s.key] })),
       cues,

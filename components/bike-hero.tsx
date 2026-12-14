@@ -58,11 +58,14 @@ const SIZES = {
 const CROP_VARS = Object.fromEntries(
   (["wide", "tall"] as const).flatMap((l) => {
     const c = cropStyle(l)
+    const [, y0, , y1] = LAYOUTS[l].ink
     return [
       [`--${l}-left`, c.left],
       [`--${l}-top`, c.top],
       [`--${l}-width`, c.width],
       [`--${l}-height`, c.height],
+      [`--${l}-ink-y`, String((y0 + y1) / 2)],
+      [`--${l}-ink-h`, String(y1 - y0)],
     ]
   }),
 ) as CSSProperties
@@ -262,7 +265,8 @@ export function BikeHero({ scrollHeight = "320vh", className, children, spots }:
       const rect = section.getBoundingClientRect()
       const p = explodeProgress(sectionProgress(rect.top, section.offsetHeight, window.innerHeight))
       target = progressToFrame(p)
-      if (fadeRef.current) fadeRef.current.style.opacity = String(Math.max(0, 1 - p / 0.15))
+      // 直式版面的文案容器是 display: contents，透明度要設在文案本身
+      for (const el of fadeRef.current?.children ?? []) (el as HTMLElement).style.opacity = String(Math.max(0, 1 - p / 0.15))
       if (!tick) step()
     }
 
@@ -533,11 +537,12 @@ export function BikeHero({ scrollHeight = "320vh", className, children, spots }:
   return (
     <section
       ref={sectionRef}
-      style={{ height: still ? "100svh" : scrollHeight }}
+      style={{ ...CROP_VARS, height: still ? "100svh" : scrollHeight }}
       className={`bike-hero relative ${className ?? ""}`}
     >
-      <div className="sticky top-0 h-screen h-[100svh] overflow-hidden">
-        <div className="flex h-full w-full items-center justify-center">
+      {/* 直式版面上下是文案，車子在中間那一列置中，舞台超出的部分壓在文案底下 */}
+      <div className="sticky top-0 h-screen h-[100svh] overflow-hidden portrait:grid portrait:grid-rows-[auto_minmax(0,1fr)_auto]">
+        <div className="bike-row flex h-full w-full items-center justify-center portrait:row-start-2">
           <div
             ref={stageRef}
             className="bike-stage relative"
@@ -547,7 +552,7 @@ export function BikeHero({ scrollHeight = "320vh", className, children, spots }:
             onPointerUp={onClick}
             style={{ cursor: done && active ? "pointer" : undefined }}
           >
-            <div className="bike-crop" style={CROP_VARS}>
+            <div className="bike-crop">
               <picture>
                 <source media={PORTRAIT} type="image/avif" srcSet={frameSrcSet("tall", 0)} sizes={SIZES.tall} />
                 <source media={PORTRAIT} type="image/webp" srcSet={frameSrcSet("tall", 0, "webp")} sizes={SIZES.tall} />
@@ -710,7 +715,9 @@ export function BikeHero({ scrollHeight = "320vh", className, children, spots }:
           </div>
         </div>
 
-        <div ref={fadeRef}>{children}</div>
+        <div ref={fadeRef} className="portrait:contents">
+          {children}
+        </div>
 
         {tall &&
           createPortal(

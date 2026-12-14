@@ -360,9 +360,15 @@ a:hover > .comic-lift {
 }
 
 @media (max-aspect-ratio: 1/1) {
+  .bike-row {
+    container-type: size;
+  }
+
+  /* 第 0 格的車子放在上下文案之間的正中間，矮螢幕縮小到上下至少各留 24px */
   .bike-stage {
     aspect-ratio: 9 / 16;
-    width: min(100%, calc(100svh * 9 / 16));
+    width: min(100%, calc(100svh * 9 / 16), calc((100cqh - 48px) * 9 / 16 / var(--tall-ink-h)));
+    translate: 0 calc((0.5 - var(--tall-ink-y)) * 100%);
   }
 
   .bike-crop {
