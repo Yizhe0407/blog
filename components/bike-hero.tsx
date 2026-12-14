@@ -446,6 +446,8 @@ export function BikeHero({ scrollHeight = "320vh", className, children, spots }:
 
   const open = useCallback(
     (key: HotspotKey, pin: boolean) => {
+      window.clearTimeout(leaveTimer.current)
+      leaveTimer.current = 0
       const list = spots[key].random
       setRandomHref(list && list.length > 0 ? list[Math.floor(Math.random() * list.length)] : null)
       setActive(key)
@@ -540,7 +542,8 @@ export function BikeHero({ scrollHeight = "320vh", className, children, spots }:
             ref={stageRef}
             className="bike-stage relative"
             onPointerMove={onMove}
-            onPointerLeave={() => !pinned && release()}
+            // 手指放開時也會送 pointerleave，只有滑鼠移開才算離開
+            onPointerLeave={(e) => e.pointerType === "mouse" && !pinned && release()}
             onPointerUp={onClick}
             style={{ cursor: done && active ? "pointer" : undefined }}
           >
@@ -674,7 +677,7 @@ export function BikeHero({ scrollHeight = "320vh", className, children, spots }:
                           }}
                           type="button"
                           tabIndex={done ? 0 : -1}
-                          onMouseEnter={() => !pinned && open(key, false)}
+                          onPointerEnter={(e) => e.pointerType === "mouse" && !pinned && open(key, false)}
                           onFocus={() => open(key, false)}
                           onPointerDown={(e) => {
                             via.current = e.pointerType
