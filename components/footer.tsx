@@ -18,10 +18,16 @@ export function Footer() {
         ))}
       </div>
 
-      <p
-        className="text-subtle text-[15px] text-center"
-      >
-        Copyright &copy; 2026 Liao Yizhe &mdash; All rights reserved
+      <p className="text-subtle text-[15px] text-center">
+        &copy; {new Date().getFullYear()} Liao Yizhe &middot;{" "}
+        <a
+          href="https://yizhe.dev/privacy"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="hover:text-red transition-colors"
+        >
+          Privacy
+        </a>
       </p>
     </footer>
   )
