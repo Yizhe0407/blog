@@ -2,13 +2,13 @@
 
 import type { CSSProperties, PointerEvent as ReactPointerEvent, ReactNode } from "react"
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react"
+import { createPortal } from "react-dom"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 
 import {
   type HotspotKey,
   type Layout,
-  boxHit,
   colorToHotspot,
   crossedCues,
   explodeProgress,
@@ -16,6 +16,7 @@ import {
   frameSrcSet,
   highlightSrc,
   idmapSrc,
+  nearHit,
   nearestAvailable,
   pickWidth,
   progressToFrame,
@@ -46,6 +47,8 @@ interface Props {
 
 const PORTRAIT = "(max-aspect-ratio: 1/1)"
 const LAST = FRAME_COUNT - 1
+// 點在空白處時，離零件多近（CSS px）還算點到
+const HIT_RADIUS = 12
 
 const cropWidth = (layout: Layout) => LAYOUTS[layout].crop[2] - LAYOUTS[layout].crop[0]
 const SIZES = {
@@ -101,6 +104,7 @@ export function BikeHero({ scrollHeight = "320vh", className, children, spots }:
   const labelRefs = useRef<Partial<Record<HotspotKey, HTMLButtonElement | null>>>({})
   const panelRef = useRef<HTMLDivElement>(null)
   const stageMap = useRef<Stage | null>(null)
+  const via = useRef("")
 
   const layout = useSyncExternalStore<Layout | null>(subscribe, layoutNow, () => null)
   const still = useSyncExternalStore(subscribe, stillNow, () => false)
@@ -408,6 +412,21 @@ export function BikeHero({ scrollHeight = "320vh", className, children, spots }:
     setPanelOnTop(panelUp(p, [panel.offsetWidth + 3, panel.offsetHeight + 3], stage, others))
   }, [active, placed])
 
+  // 說明的標籤捲出畫面就收起面板
+  useEffect(() => {
+    const label = active && pinned ? labelRefs.current[active] : null
+    if (!label) return
+    const onScroll = () => {
+      const r = label.getBoundingClientRect()
+      if (r.bottom < 0 || r.top > window.innerHeight) {
+        setActive(null)
+        setPinned(false)
+      }
+    }
+    window.addEventListener("scroll", onScroll, { passive: true })
+    return () => window.removeEventListener("scroll", onScroll)
+  }, [active, pinned])
+
   useEffect(() => {
     if (!active) return
     const onKey = (e: KeyboardEvent) => {
@@ -439,11 +458,17 @@ export function BikeHero({ scrollHeight = "320vh", className, children, spots }:
     (key: HotspotKey) => {
       const spot = spots[key]
       const list = spot.random
-      const href = list && list.length > 0 ? list[Math.floor(Math.random() * list.length)] : spot.href
+      // 說明框已經秀出抽到的文章，就去那篇
+      const href =
+        key === active && randomHref
+          ? randomHref
+          : list && list.length > 0
+            ? list[Math.floor(Math.random() * list.length)]
+            : spot.href
       if (spot.external) window.open(href, "_blank", "noopener,noreferrer")
       else router.push(href)
     },
-    [router, spots],
+    [router, spots, active, randomHref],
   )
 
   const hit = (e: ReactPointerEvent<HTMLDivElement>): HotspotKey | null => {
@@ -458,7 +483,7 @@ export function BikeHero({ scrollHeight = "320vh", className, children, spots }:
     const py = Math.min(map.h - 1, Math.floor(y * map.h))
     const o = (py * map.w + px) * 4
     const k = colorToHotspot(map.data[o], map.data[o + 1], map.data[o + 2], map.data[o + 3])
-    if (k === "background") return boxHit(x, y, LAYOUTS[layout].hotspots)
+    if (k === "background") return nearHit(map, px, py, Math.round((HIT_RADIUS * map.w) / r.width))
     return k
   }
 
@@ -486,7 +511,8 @@ export function BikeHero({ scrollHeight = "320vh", className, children, spots }:
   }
 
   const onClick = (e: ReactPointerEvent<HTMLDivElement>) => {
-    if (!done) return
+    // 標籤與說明框自己處理點擊；否則說明框底下是背景時會先被關掉，裡面的連結點不到
+    if (!done || (e.target as Element).closest(".bike-label")) return
     const k = hit(e)
     if (!k) {
       setActive(null)
@@ -648,10 +674,18 @@ export function BikeHero({ scrollHeight = "320vh", className, children, spots }:
                           }}
                           type="button"
                           tabIndex={done ? 0 : -1}
-                          onPointerUp={(e) => e.stopPropagation()}
                           onMouseEnter={() => !pinned && open(key, false)}
                           onFocus={() => open(key, false)}
-                          onClick={() => open(key, true)}
+                          onPointerDown={(e) => {
+                            via.current = e.pointerType
+                          }}
+                          onClick={() => {
+                            // 鍵盤按 Enter 沒有 pointerdown，跟觸控一樣打開說明
+                            const mouse = via.current === "mouse"
+                            via.current = ""
+                            if (mouse) go(key)
+                            else open(key, true)
+                          }}
                           aria-expanded={active === key}
                         >
                           <strong>{s.title}</strong>
@@ -675,35 +709,38 @@ export function BikeHero({ scrollHeight = "320vh", className, children, spots }:
 
         <div ref={fadeRef}>{children}</div>
 
-        {tall && (
-          <div
-            className="bike-sheet"
-            data-open={(spot && pinned) || undefined}
-            role="dialog"
-            aria-hidden={!(spot && pinned)}
-            aria-label={spot?.title}
-          >
-            {spot && (
-              <>
-                <button
-                  type="button"
-                  className="bike-sheet-close"
-                  aria-label="Close"
-                  onClick={() => {
-                    setActive(null)
-                    setPinned(false)
-                  }}
-                >
-                  ×
-                </button>
-                <p className="bike-card-part">{spot.part}</p>
-                <p className="bike-card-title">{spot.title}</p>
-                <p className="bike-card-desc">{spot.desc}</p>
-                <SpotLink spot={spot} href={spotHref} block />
-              </>
-            )}
-          </div>
-        )}
+        {tall &&
+          createPortal(
+            <div
+              className="bike-sheet"
+              data-open={(spot && pinned) || undefined}
+              role="dialog"
+              aria-hidden={!(spot && pinned)}
+              aria-label={spot?.title}
+            >
+              {spot && (
+                <>
+                  <button
+                    type="button"
+                    className="bike-sheet-close"
+                    aria-label="Close"
+                    onClick={() => {
+                      setActive(null)
+                      setPinned(false)
+                    }}
+                  >
+                    ×
+                  </button>
+                  <p className="bike-card-part">{spot.part}</p>
+                  <p className="bike-card-title">{spot.title}</p>
+                  <p className="bike-card-desc">{spot.desc}</p>
+                  <SpotLink spot={spot} href={spotHref} block />
+                </>
+              )}
+            </div>,
+            // 頁面轉場的 transform 會讓 fixed 跟著頁面捲，所以掛到 body
+            document.body,
+          )}
       </div>
     </section>
   )

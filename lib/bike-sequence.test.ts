@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest"
 
 import { FRAME_COUNT, LAYOUTS } from "@/lib/bike-sequence.generated"
 import {
-  boxHit,
   colorToHotspot,
   cropStyle,
   crossedCues,
@@ -11,6 +10,7 @@ import {
   frameSrcSet,
   highlightSrc,
   idmapSrc,
+  nearHit,
   nearestAvailable,
   pickWidth,
   progressToFrame,
@@ -182,18 +182,31 @@ describe("colorToHotspot", () => {
   })
 })
 
-describe("boxHit", () => {
-  const hotspots = [
-    { key: "frame", box: [0.2, 0.2, 0.8, 0.8] },
-    { key: "wheels", box: [0.6, 0.5, 0.9, 0.9] },
-  ] as unknown as Parameters<typeof boxHit>[2]
+describe("nearHit", () => {
+  // 10×1 的判定圖：x=2 是車架（紅），x=7 是擋在前面的黑色零件，其餘透明
+  const w = 10
+  const data = new Uint8ClampedArray(w * 4)
+  data.set([255, 0, 0, 255], 2 * 4)
+  data.set([0, 0, 0, 255], 7 * 4)
+  const map = { data, w, h: 1 }
 
-  it("取包含該點的最小外框", () => {
-    expect(boxHit(0.7, 0.6, hotspots)).toBe("wheels")
-    expect(boxHit(0.3, 0.3, hotspots)).toBe("frame")
+  it("半徑內有零件就算點到", () => {
+    expect(nearHit(map, 4, 0, 2)).toBe("frame")
+    expect(nearHit(map, 0, 0, 2)).toBe("frame")
   })
 
-  it("都不包含時回傳 null", () => {
-    expect(boxHit(0.05, 0.05, hotspots)).toBeNull()
+  it("超出半徑不算", () => {
+    expect(nearHit(map, 5, 0, 2)).toBeNull()
+  })
+
+  it("黑色的遮擋零件不算熱區", () => {
+    expect(nearHit(map, 8, 0, 2)).toBeNull()
+  })
+
+  it("取最近的零件", () => {
+    const two = new Uint8ClampedArray(w * 4)
+    two.set([255, 0, 0, 255], 1 * 4)
+    two.set([0, 255, 0, 255], 4 * 4)
+    expect(nearHit({ data: two, w, h: 1 }, 3, 0, 3)).toBe("wheels")
   })
 })

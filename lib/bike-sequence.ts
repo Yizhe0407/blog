@@ -119,17 +119,28 @@ export function colorToHotspot(r: number, g: number, b: number, a: number): Hots
   return best
 }
 
-/** 點在背景上時退回用外框判定，輪子的輻條之間才點得到。取包含該點的最小外框。 */
-export function boxHit(x: number, y: number, hotspots: readonly Hotspot[]): HotspotKey | null {
+/**
+ * 點在背景上時找半徑內最近的零件。輪子輻條之間、線條邊緣都點得到，
+ * 但車架三角內側、兩輪之間這種大片空白不會觸發。
+ */
+export function nearHit(
+  map: { data: ArrayLike<number>; w: number; h: number },
+  px: number,
+  py: number,
+  radius: number,
+): HotspotKey | null {
   let best: HotspotKey | null = null
-  let bestArea = Number.POSITIVE_INFINITY
-  for (const h of hotspots) {
-    const [x0, y0, x1, y1] = h.box
-    if (x < x0 || x > x1 || y < y0 || y > y1) continue
-    const area = (x1 - x0) * (y1 - y0)
-    if (area < bestArea) {
-      best = h.key as HotspotKey
-      bestArea = area
+  let bestDistance = radius * radius + 1
+  for (let y = Math.max(0, py - radius); y <= Math.min(map.h - 1, py + radius); y++) {
+    for (let x = Math.max(0, px - radius); x <= Math.min(map.w - 1, px + radius); x++) {
+      const d = (x - px) ** 2 + (y - py) ** 2
+      if (d >= bestDistance) continue
+      const o = (y * map.w + x) * 4
+      const k = colorToHotspot(map.data[o], map.data[o + 1], map.data[o + 2], map.data[o + 3])
+      if (k && k !== "background") {
+        best = k
+        bestDistance = d
+      }
     }
   }
   return best

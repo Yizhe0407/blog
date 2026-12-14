@@ -289,7 +289,8 @@
 }
 /* ── 首頁腳踏車 Hero ─────────────────────────────────────────────── */
 
-.bike-hero {
+.bike-hero,
+.bike-sheet {
   --bike-ink: #2b2926;
   --bike-red: #e04a2f;
 }
@@ -334,11 +335,16 @@
   color: #f7f4ee;
   -webkit-text-stroke: 0;
   paint-order: stroke fill;
+  /* 外框跟著字級縮放，手機上字小時筆畫間的空隙才不會被填滿 */
   text-shadow:
-    -2px -2px 0 var(--bike-ink), 2px -2px 0 var(--bike-ink),
-    -2px 2px 0 var(--bike-ink), 2px 2px 0 var(--bike-ink),
-    0 3px 0 var(--bike-ink), 3px 0 0 var(--bike-ink),
-    -3px 0 0 var(--bike-ink), 0 -3px 0 var(--bike-ink);
+    -0.055em -0.055em 0 var(--bike-ink), 0.055em -0.055em 0 var(--bike-ink),
+    -0.055em 0.055em 0 var(--bike-ink), 0.055em 0.055em 0 var(--bike-ink),
+    0 0.075em 0 var(--bike-ink), 0.075em 0 0 var(--bike-ink),
+    -0.075em 0 0 var(--bike-ink), 0 -0.075em 0 var(--bike-ink);
+  /* 外圈再一層底色，疊在線稿上時才不會跟同色的線條混在一起 */
+  filter:
+    drop-shadow(0.09em 0 0 var(--background)) drop-shadow(-0.09em 0 0 var(--background))
+    drop-shadow(0 0.09em 0 var(--background)) drop-shadow(0 -0.09em 0 var(--background));
   opacity: 0;
   transform: translate(-50%, -50%) rotate(var(--r)) scale(0.4);
 }
@@ -493,7 +499,7 @@ svg[data-on] .bike-leader[data-active] { stroke: var(--bike-red); stroke-width: 
 .bike-card-go-block { display: flex; width: 100%; min-height: 48px; }
 
 .bike-sheet {
-  position: absolute;
+  position: fixed;
   left: 0;
   right: 0;
   bottom: 0;
