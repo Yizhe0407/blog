@@ -1,0 +1,144 @@
+import { type Format, HERO_BASE, frameKey, highlightKey } from "@/lib/bike-files"
+import { FRAME_COUNT, ID_COLORS, LAYOUTS } from "@/lib/bike-sequence.generated"
+
+/**
+ * 首頁腳踏車序列的純函式。index 0 = 組裝完成（頁面頂端），最後一格 = 完全拆開。
+ * 刻意不用 Array.prototype.at 這類較新的 API，這個元件要在舊版 Safari 上也看得到車。
+ */
+
+export type Layout = keyof typeof LAYOUTS
+export type HotspotKey = keyof typeof ID_COLORS
+export type Hotspot = (typeof LAYOUTS)[Layout]["hotspots"][number]
+export type Cue = (typeof LAYOUTS)[Layout]["cues"][number]
+
+/** 捲到這個比例就拆完，剩下的捲動距離留給互動。 */
+export const EXPLODE_END = 0.62
+
+const fileUrl = (layout: Layout, key: string) => `${HERO_BASE}/${layout}/${(LAYOUTS[layout].files as Record<string, string>)[key]}`
+
+/** 第一格與最後一格各有 AVIF 與 WebP，WebP 給不支援 AVIF 的瀏覽器。 */
+export function frameSrc(layout: Layout, index: number, width: number, format: Format = "avif"): string {
+  return fileUrl(layout, frameKey(index, width, format))
+}
+
+export function frameSrcSet(layout: Layout, index: number, format: Format = "avif"): string {
+  return LAYOUTS[layout].widths.map((w) => `${frameSrc(layout, index, w, format)} ${w}w`).join(", ")
+}
+
+export function highlightSrc(layout: Layout, key: HotspotKey, width: number): string {
+  return fileUrl(layout, highlightKey(key, width))
+}
+
+/** 影格只裁了有墨線的範圍；回傳它在完整畫面中的位置（百分比），給 CSS 定位用。 */
+export function cropStyle(layout: Layout): { left: string; top: string; width: string; height: string } {
+  const [x0, y0, x1, y1] = LAYOUTS[layout].crop
+  const pct = (n: number) => `${Math.round(n * 1e4) / 100}%`
+  return { left: pct(x0), top: pct(y0), width: pct(x1 - x0), height: pct(y1 - y0) }
+}
+
+export function idmapSrc(layout: Layout): string {
+  return fileUrl(layout, "idmap.png")
+}
+
+/** 依顯示寬度與像素密度挑最小的夠用寬度，沒有夠用的就給最大的。 */
+export function pickWidth(widths: readonly number[], cssWidth: number, dpr: number): number {
+  const need = cssWidth * Math.max(1, dpr)
+  for (let i = 0; i < widths.length; i++) {
+    if (widths[i] >= need) return widths[i]
+  }
+  return widths[widths.length - 1]
+}
+
+export function sectionProgress(rectTop: number, sectionHeight: number, viewportHeight: number): number {
+  const scrollable = sectionHeight - viewportHeight
+  if (scrollable <= 0) return 0
+  return clamp01(-rectTop / scrollable)
+}
+
+export function explodeProgress(progress: number, end: number = EXPLODE_END): number {
+  return clamp01(progress / end)
+}
+
+export function progressToFrame(progress: number, frameCount: number = FRAME_COUNT): number {
+  if (frameCount <= 1) return 0
+  return Math.round(clamp01(progress) * (frameCount - 1))
+}
+
+/** 在已載入的影格中找最接近目標的一張；等距時取較小的索引。 */
+export function nearestAvailable(target: number, available: ReadonlySet<number>): number | null {
+  if (available.size === 0) return null
+  if (available.has(target)) return target
+  let best: number | null = null
+  let bestDistance = Number.POSITIVE_INFINITY
+  available.forEach((index) => {
+    const distance = Math.abs(index - target)
+    if (distance < bestDistance || (distance === bestDistance && best !== null && index < best)) {
+      best = index
+      bestDistance = distance
+    }
+  })
+  return best
+}
+
+/**
+ * 顯示中的影格往目標走一步。滾輪一格會讓目標一次跳好幾格，
+ * 逐格追上去才不會像幻燈片；差很多時步伐放大，免得追太久。
+ */
+export function stepToward(current: number, target: number): number {
+  const diff = target - current
+  if (diff === 0) return current
+  const size = Math.max(1, Math.round(Math.abs(diff) * 0.2))
+  return current + Math.sign(diff) * Math.min(size, Math.abs(diff))
+}
+
+/** 從 prev 移到 next 時經過了哪些擬聲字（往回捲也算）。 */
+export function crossedCues(prev: number, next: number, cues: readonly { frame: number }[]): number[] {
+  if (prev === next) return []
+  const lo = Math.min(prev, next)
+  const hi = Math.max(prev, next)
+  const hit: number[] = []
+  cues.forEach((c, i) => {
+    if (c.frame > lo && c.frame <= hi) hit.push(i)
+  })
+  return hit
+}
+
+/** 點擊判定圖上的顏色換算成熱區；黑色是擋在前面的其他零件，透明是背景。 */
+export function colorToHotspot(r: number, g: number, b: number, a: number): HotspotKey | null | "background" {
+  if (a < 128) return "background"
+  let best: HotspotKey | null = null
+  let bestDistance = 80 * 80
+  for (const key of Object.keys(ID_COLORS) as HotspotKey[]) {
+    const c = ID_COLORS[key]
+    const d = (c[0] - r) ** 2 + (c[1] - g) ** 2 + (c[2] - b) ** 2
+    if (d < bestDistance) {
+      best = key
+      bestDistance = d
+    }
+  }
+  return best
+}
+
+/** 點在背景上時退回用外框判定，輪子的輻條之間才點得到。取包含該點的最小外框。 */
+export function boxHit(x: number, y: number, hotspots: readonly Hotspot[]): HotspotKey | null {
+  let best: HotspotKey | null = null
+  let bestArea = Number.POSITIVE_INFINITY
+  for (const h of hotspots) {
+    const [x0, y0, x1, y1] = h.box
+    if (x < x0 || x > x1 || y < y0 || y > y1) continue
+    const area = (x1 - x0) * (y1 - y0)
+    if (area < bestArea) {
+      best = h.key as HotspotKey
+      bestArea = area
+    }
+  }
+  return best
+}
+
+function clamp01(value: number): number {
+  if (!Number.isFinite(value)) return 0
+  // section 剛好貼齊頂端時 -rectTop 是 -0
+  if (value <= 0) return 0
+  if (value > 1) return 1
+  return value
+}

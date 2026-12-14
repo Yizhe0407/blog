@@ -1,15 +1,18 @@
-import { BikeHero3D } from "@/components/bike-hero-3d-loader"
+import { BikeHero } from "@/components/bike-hero"
 import { NoteCard } from "@/components/note-card"
+import { homeSpots } from "@/lib/home-spots"
 import { getAllPosts } from "@/lib/posts"
 
 export default function HomePage() {
   const posts = getAllPosts()
+  const spots = homeSpots()
 
   return (
     <>
-      <BikeHero3D
-        scrollHeight="150vh"
+      <BikeHero
+        scrollHeight="320vh"
         className="-mt-[84px] sm:-mt-[122px]"
+        spots={spots}
       >
         {/* top-right tagline */}
         <div className="absolute top-[100px] sm:top-[140px] right-8 sm:right-24 max-w-[180px] sm:max-w-[240px] flex flex-col gap-2 text-right pointer-events-none">
@@ -66,7 +69,7 @@ export default function HomePage() {
             />
           </svg>
         </div>
-      </BikeHero3D>
+      </BikeHero>
 
       <section className="mx-auto max-w-[1440px] px-5 sm:px-8 md:px-12 lg:px-[72px] pb-16">
         <div className="mb-6 flex items-center gap-1.5">

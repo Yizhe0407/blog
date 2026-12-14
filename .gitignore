@@ -40,5 +40,3 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
-# sequence frames (large binary assets, served from R2 in production)
-/public/sequences

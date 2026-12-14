@@ -1,7 +1,7 @@
-FROM node:24-alpine AS base
+FROM node:26-alpine AS base
 
-# 安裝 pnpm
-RUN corepack enable && corepack prepare pnpm@11.3.0 --activate
+# Node 25 起不再內建 corepack，改用 npm 裝固定版本的 pnpm
+RUN npm install -g pnpm@12.29.0
 
 # ── 依賴安裝階段 ──────────────────────────────────────────────
 FROM base AS deps

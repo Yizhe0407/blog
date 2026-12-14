@@ -287,3 +287,249 @@
   font-family: ui-monospace, "SFMono-Regular", Menlo, Monaco, Consolas,
     "Liberation Mono", "Courier New", monospace;
 }
+/* ── 首頁腳踏車 Hero ─────────────────────────────────────────────── */
+
+.bike-hero {
+  --bike-ink: #2b2926;
+  --bike-red: #e04a2f;
+}
+
+.bike-stage {
+  container-type: inline-size;
+  aspect-ratio: 16 / 9;
+  width: min(100%, calc(100svh * 16 / 9));
+  touch-action: pan-y;
+}
+
+/* 影格只裁了有墨線的範圍，用完整畫面的百分比定位回去 */
+.bike-crop {
+  position: absolute;
+  left: var(--wide-left);
+  top: var(--wide-top);
+  width: var(--wide-width);
+  height: var(--wide-height);
+}
+
+@media (max-aspect-ratio: 1/1) {
+  .bike-stage {
+    aspect-ratio: 9 / 16;
+    width: min(100%, calc(100svh * 9 / 16));
+  }
+
+  .bike-crop {
+    left: var(--tall-left);
+    top: var(--tall-top);
+    width: var(--tall-width);
+    height: var(--tall-height);
+  }
+}
+
+.bike-cue {
+  position: absolute;
+  font-family: var(--font-open-huninn), "Hiragino Sans", sans-serif;
+  font-weight: 700;
+  font-size: clamp(28px, 4.2vmin, 54px);
+  line-height: 1;
+  white-space: nowrap;
+  color: #f7f4ee;
+  -webkit-text-stroke: 0;
+  paint-order: stroke fill;
+  text-shadow:
+    -2px -2px 0 var(--bike-ink), 2px -2px 0 var(--bike-ink),
+    -2px 2px 0 var(--bike-ink), 2px 2px 0 var(--bike-ink),
+    0 3px 0 var(--bike-ink), 3px 0 0 var(--bike-ink),
+    -3px 0 0 var(--bike-ink), 0 -3px 0 var(--bike-ink);
+  opacity: 0;
+  transform: translate(-50%, -50%) rotate(var(--r)) scale(0.4);
+}
+
+.bike-cue-play {
+  animation: bike-cue 900ms cubic-bezier(0.2, 1.4, 0.4, 1) forwards;
+}
+
+@keyframes bike-cue {
+  0% { opacity: 0; transform: translate(-50%, -50%) rotate(var(--r)) scale(0.4); }
+  25% { opacity: 1; transform: translate(-50%, -50%) rotate(var(--r)) scale(1.08); }
+  70% { opacity: 1; transform: translate(-50%, -50%) rotate(var(--r)) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -62%) rotate(var(--r)) scale(1); }
+}
+
+.bike-leader {
+  stroke: var(--bike-ink);
+  stroke-width: 1.5px;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: none;
+  vector-effect: non-scaling-stroke;
+  opacity: 0;
+  transition: opacity 200ms ease, stroke 100ms;
+}
+
+svg[data-on] .bike-leader { opacity: 1; }
+svg[data-on] .bike-leader[data-dim] { opacity: 0.25; }
+svg[data-on] .bike-leader[data-active] { stroke: var(--bike-red); stroke-width: 2px; }
+
+.bike-dot {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  margin: -7px 0 0 -7px;
+  border: 3px solid #fffdf9;
+  border-radius: 50%;
+  background: var(--bike-ink);
+  box-shadow: 0 0 0 1.5px var(--bike-ink);
+  opacity: 0;
+  transition: opacity 200ms ease, background-color 100ms;
+}
+
+.bike-dot[data-on] { opacity: 1; }
+.bike-dot[data-dim] { opacity: 0.25; }
+.bike-dot[data-active] { background: var(--bike-red); }
+
+.bike-label {
+  position: absolute;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 220ms ease, visibility 0s linear 220ms;
+}
+
+.bike-label[data-on] {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 220ms ease, visibility 0s;
+}
+
+.bike-label[data-dim] { opacity: 0.35; }
+
+.bike-label button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  padding: 0.45cqw 1cqw 0.5cqw;
+  border: 2px solid var(--bike-ink);
+  border-radius: 14px;
+  background: #fffdf9;
+  color: var(--bike-ink);
+  font-family: var(--font-open-huninn), system-ui, sans-serif;
+  line-height: 1.15;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: 3px 3px 0 var(--bike-ink);
+  transform: scale(0.6);
+  transition: transform 260ms cubic-bezier(0.2, 1.5, 0.4, 1), background-color 100ms, color 100ms;
+}
+
+.bike-label[data-on] button { transform: scale(1); }
+.bike-label button:focus-visible { outline: 3px solid var(--bike-red); outline-offset: 3px; }
+/* 跟著舞台縮放，出圖時估的標籤大小才準 */
+.bike-label button strong { font-size: clamp(11px, 1.2cqw, 17px); font-weight: 700; }
+.bike-label button span { font-size: clamp(9px, 0.8cqw, 12px); color: #8a8378; }
+.bike-label[data-active] { z-index: 10; }
+.bike-label[data-active] button { background: var(--bike-red); color: #fff; transform: scale(1.04); transition-duration: 100ms; }
+.bike-label[data-active] button span { color: #ffe3dc; }
+
+@media (max-aspect-ratio: 1/1) {
+  .bike-label button {
+    padding: 4px 8px 5px;
+    border-radius: 11px;
+    box-shadow: 2px 2px 0 var(--bike-ink);
+  }
+
+  .bike-label button strong { font-size: 12px; }
+  /* 手機畫面窄，只留標題，標籤才放得進車子左邊；零件名在點開的面板裡 */
+  .bike-label button span { display: none; }
+
+  /* 手機上引線短，點小一點才不會把線蓋掉 */
+  .bike-dot {
+    width: 10px;
+    height: 10px;
+    margin: -5px 0 0 -5px;
+    border-width: 2px;
+  }
+}
+
+.bike-label-panel {
+  position: absolute;
+  top: calc(100% + 8px);
+  width: clamp(150px, var(--room), 260px);
+  padding: 10px 12px 12px;
+  border: 2px solid var(--bike-ink);
+  border-radius: 12px;
+  background: #fffdf9;
+  box-shadow: 3px 3px 0 var(--bike-ink);
+  font-family: var(--font-open-huninn), system-ui, sans-serif;
+  white-space: normal;
+  animation: bike-panel-in 120ms ease-out;
+}
+
+.bike-label[data-side="left"] .bike-label-panel { right: 0; }
+.bike-label[data-side="right"] .bike-label-panel { left: 0; }
+.bike-label[data-up] .bike-label-panel { top: auto; bottom: calc(100% + 8px); }
+.bike-label-panel .bike-card-desc { margin-bottom: 10px; }
+
+@keyframes bike-panel-in {
+  from { opacity: 0; transform: translateY(-4px); }
+}
+
+.bike-card-part { margin: 0; font-size: 12px; color: var(--bike-red); font-weight: 700; }
+.bike-card-title { margin: 2px 0 4px; font-size: 22px; font-weight: 700; color: var(--bike-ink); line-height: 1.2; }
+.bike-card-desc { margin: 0 0 12px; font-size: 14px; color: #6b665e; line-height: 1.5; }
+
+.bike-card-go {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: 0 16px;
+  border-radius: 999px;
+  background: var(--bike-ink);
+  color: #fff;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.bike-card-go:focus-visible { outline: 3px solid var(--bike-red); outline-offset: 2px; }
+.bike-card-go-block { display: flex; width: 100%; min-height: 48px; }
+
+.bike-sheet {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 20;
+  padding: 22px 20px calc(20px + env(safe-area-inset-bottom));
+  border: 2px solid var(--bike-ink);
+  border-bottom: 0;
+  border-radius: 22px 22px 0 0;
+  background: #fffdf9;
+  font-family: var(--font-open-huninn), system-ui, sans-serif;
+  transform: translateY(105%);
+  visibility: hidden;
+  transition: transform 280ms cubic-bezier(0.2, 0.9, 0.3, 1), visibility 0s linear 280ms;
+}
+
+.bike-sheet[data-open] {
+  transform: translateY(0);
+  visibility: visible;
+  transition: transform 280ms cubic-bezier(0.2, 0.9, 0.3, 1), visibility 0s;
+}
+
+.bike-sheet-close {
+  position: absolute;
+  top: 8px;
+  right: 10px;
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  font-size: 26px;
+  line-height: 1;
+  color: var(--bike-ink);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bike-cue-play { animation: none; }
+  .bike-label button, .bike-label, .bike-sheet, .bike-leader { transition: none; }
+  .bike-label-panel { animation: none; }
+  .bike-dot { transition: none; }
+}
