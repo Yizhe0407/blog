@@ -381,8 +381,6 @@ a:hover > .comic-lift {
   line-height: 1;
   white-space: nowrap;
   color: var(--background);
-  -webkit-text-stroke: 0;
-  paint-order: stroke fill;
   /* 外框跟著字級縮放，手機上字小時筆畫間的空隙才不會被填滿 */
   text-shadow:
     -0.055em -0.055em 0 var(--ink), 0.055em -0.055em 0 var(--ink),
