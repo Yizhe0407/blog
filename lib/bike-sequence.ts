@@ -59,9 +59,10 @@ export function explodeProgress(progress: number, end: number = EXPLODE_END): nu
   return clamp01(progress / end)
 }
 
+/** 捲動進度換算成格數，可以是小數，落在兩格中間時由筆畫重投影補出來。 */
 export function progressToFrame(progress: number, frameCount: number = FRAME_COUNT): number {
   if (frameCount <= 1) return 0
-  return Math.round(clamp01(progress) * (frameCount - 1))
+  return clamp01(progress) * (frameCount - 1)
 }
 
 /** 在已載入的影格中找最接近目標的一張；等距時取較小的索引。 */
@@ -81,14 +82,12 @@ export function nearestAvailable(target: number, available: ReadonlySet<number>)
 }
 
 /**
- * 顯示中的影格往目標走一步。滾輪一格會讓目標一次跳好幾格，
- * 逐格追上去才不會像幻燈片；差很多時步伐放大，免得追太久。
+ * 顯示中的格數往目標靠近，經過 ms 毫秒後到哪裡。滾輪一格會讓目標一次跳好幾格，平滑追上去才不會頓。
+ * 依實際時間衰減，螢幕更新率不同速度也一樣；差不到 0.02 格時看不出來，直接到位。
  */
-export function stepToward(current: number, target: number): number {
-  const diff = target - current
-  if (diff === 0) return current
-  const size = Math.max(1, Math.round(Math.abs(diff) * 0.2))
-  return current + Math.sign(diff) * Math.min(size, Math.abs(diff))
+export function approach(current: number, target: number, ms: number): number {
+  const next = target + (current - target) * Math.exp(-ms / 80)
+  return Math.abs(target - next) < 0.02 ? target : next
 }
 
 /** 從 prev 移到 next 時經過了哪些擬聲字（往回捲也算）。 */

@@ -1,51 +1,10 @@
 @import "tailwindcss";
-@import "tw-animate-css";
-@import "shadcn/tailwind.css";
-
-@custom-variant dark (&:is(.dark *));
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-comic-relief);
-  --font-mono: var(--font-geist-mono);
-  --font-heading: var(--font-comic-relief);
-  --color-sidebar-ring: var(--sidebar-ring);
-  --color-sidebar-border: var(--sidebar-border);
-  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-  --color-sidebar-accent: var(--sidebar-accent);
-  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-  --color-sidebar-primary: var(--sidebar-primary);
-  --color-sidebar-foreground: var(--sidebar-foreground);
-  --color-sidebar: var(--sidebar);
-  --color-chart-5: var(--chart-5);
-  --color-chart-4: var(--chart-4);
-  --color-chart-3: var(--chart-3);
-  --color-chart-2: var(--chart-2);
-  --color-chart-1: var(--chart-1);
   --color-ring: var(--ring);
-  --color-input: var(--input);
-  --color-border: var(--border);
-  --color-destructive: var(--destructive);
-  --color-accent-foreground: var(--accent-foreground);
-  --color-accent: var(--accent);
-  --color-muted-foreground: var(--muted-foreground);
-  --color-muted: var(--muted);
-  --color-secondary-foreground: var(--secondary-foreground);
-  --color-secondary: var(--secondary);
-  --color-primary-foreground: var(--primary-foreground);
-  --color-primary: var(--primary);
-  --color-popover-foreground: var(--popover-foreground);
-  --color-popover: var(--popover);
-  --color-card-foreground: var(--card-foreground);
-  --color-card: var(--card);
-  --radius-sm: calc(var(--radius) * 0.6);
-  --radius-md: calc(var(--radius) * 0.8);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) * 1.4);
-  --radius-2xl: calc(var(--radius) * 1.8);
-  --radius-3xl: calc(var(--radius) * 2.2);
-  --radius-4xl: calc(var(--radius) * 2.6);
+  --font-sans: var(--font-comic-relief);
 
   --color-ink: var(--ink);
   --color-red: var(--red);
@@ -65,7 +24,7 @@
   --ink: #2b2926;
   --red: #e04a2f;
   --tan: #d8b892;
-  --brown: #8b6b4a;
+  --brown: #7e6143;
   --sand: #efe7db;
   --line: #e2d8c8;
   --surface: #fffdf9;
@@ -74,75 +33,12 @@
 
   --background: #f7f4ee;
   --foreground: #3f3d39;
-  --card: var(--surface);
-  --card-foreground: #3f3d39;
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: var(--sand);
-  --muted-foreground: #8a8378;
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: var(--line);
-  --input: oklch(0.922 0 0);
   --ring: oklch(0.708 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --radius: 0.625rem;
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
-}
-
-.dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
 }
 
 @layer base {
   * {
-    @apply border-border outline-ring/50;
+    @apply border-line outline-ring/50;
   }
   html {
     @apply font-sans;
@@ -186,11 +82,6 @@ a:hover > .comic-lift {
   .comic-lift { transition: none; }
 }
 
-@keyframes fadeIn {
-  from { opacity: 0; transform: translateY(16px); }
-  to   { opacity: 1; transform: translateY(0); }
-}
-
 @keyframes page-enter {
   from {
     opacity: 0;
@@ -202,8 +93,13 @@ a:hover > .comic-lift {
   }
 }
 
-.page-enter {
-  animation: page-enter 0.3s cubic-bezier(0.4, 0, 0.2, 1) both;
+/* 播完不保留最後一格：留著 transform 的話，裡面的 fixed 與 offsetTop 都會改以這層為準 */
+@media (prefers-reduced-motion: no-preference) {
+  .page-enter { animation: page-enter 0.3s cubic-bezier(0.4, 0, 0.2, 1); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html { scroll-behavior: smooth; }
 }
 
 /* MDX list markers -------------------------------------------------- */
@@ -236,6 +132,12 @@ a:hover > .comic-lift {
   line-height: 1.75;
 }
 
+/* 待辦清單用勾選框當記號 */
+.mdx-ul > .mdx-li.task-list-item::before { content: none; }
+.mdx-li.task-list-item > input { margin: 0 0.5rem 0 -1.5rem; }
+
+.mdx-body { overflow-wrap: break-word; }
+
 /* blockquote — strip default p margin inside */
 .mdx-body blockquote p {
   margin-bottom: 0;
@@ -249,32 +151,25 @@ a:hover > .comic-lift {
   overflow-x: auto;
 }
 
-/* Scrollbar styling — applied to both the collapsible scroll wrapper and <pre> */
-.mdx-code-scroll,
 .mdx-body pre {
   scrollbar-width: thin;
   scrollbar-color: var(--tan) var(--sand);
 }
-.mdx-code-scroll::-webkit-scrollbar,
 .mdx-body pre::-webkit-scrollbar {
   width: 5px;
   height: 5px;
 }
-.mdx-code-scroll::-webkit-scrollbar-track,
 .mdx-body pre::-webkit-scrollbar-track {
   background: var(--sand);
   border-radius: 999px;
 }
-.mdx-code-scroll::-webkit-scrollbar-thumb,
 .mdx-body pre::-webkit-scrollbar-thumb {
   background: var(--tan);
   border-radius: 999px;
 }
-.mdx-code-scroll::-webkit-scrollbar-thumb:hover,
 .mdx-body pre::-webkit-scrollbar-thumb:hover {
   background: var(--brown);
 }
-.mdx-code-scroll::-webkit-scrollbar-corner,
 .mdx-body pre::-webkit-scrollbar-corner {
   background: var(--sand);
 }
@@ -300,8 +195,6 @@ a:hover > .comic-lift {
   color: var(--brown);
 }
 
-/* <code> inside <pre>: display:grid is set inline by rehype-pretty-code;
-   counter-reset here initialises the line-number counter per block. */
 .mdx-body pre > code {
   display: grid;
   padding: 0.6rem 0 1rem;
@@ -326,7 +219,7 @@ a:hover > .comic-lift {
   width: 1.2rem;
   margin-right: 1.5rem;
   text-align: right;
-  color: var(--muted-foreground);
+  color: var(--subtle);
   font-size: 12px;
   user-select: none;
 }
@@ -381,6 +274,11 @@ a:hover > .comic-lift {
     width: var(--tall-width);
     height: var(--tall-height);
   }
+
+  /* 靜態版一開始就是拆開的，文案不會淡出，所以上下依序排，不疊在零件上 */
+  .bike-hero[data-still] .bike-frame { height: auto; }
+  .bike-hero[data-still] .bike-row { container-type: inline-size; height: auto; }
+  .bike-hero[data-still] .bike-stage { width: 100%; translate: none; }
 }
 
 .bike-cue {
@@ -422,12 +320,12 @@ a:hover > .comic-lift {
   stroke-linecap: round;
   stroke-linejoin: round;
   fill: none;
-  vector-effect: non-scaling-stroke;
-  opacity: 0;
-  transition: opacity 200ms ease, stroke 100ms;
+  /* 空隙比線長，線收起來時圓頭才不會露出來 */
+  stroke-dasharray: 1 1.2;
+  stroke-dashoffset: 1.05;
 }
 
-svg[data-on] .bike-leader { opacity: 1; }
+svg[data-on] .bike-leader { stroke-dashoffset: 0; }
 svg[data-on] .bike-leader[data-dim] { opacity: 0.25; }
 svg[data-on] .bike-leader[data-active] { stroke: var(--red); stroke-width: 2px; }
 
@@ -441,10 +339,10 @@ svg[data-on] .bike-leader[data-active] { stroke: var(--red); stroke-width: 2px; 
   background: var(--ink);
   box-shadow: 0 0 0 1.5px var(--ink);
   opacity: 0;
-  transition: opacity 200ms ease, background-color 100ms;
+  transform: scale(0);
 }
 
-.bike-dot[data-on] { opacity: 1; }
+.bike-dot[data-on] { opacity: 1; transform: none; }
 .bike-dot[data-dim] { opacity: 0.25; }
 .bike-dot[data-active] { background: var(--red); }
 
@@ -452,14 +350,9 @@ svg[data-on] .bike-leader[data-active] { stroke: var(--red); stroke-width: 2px; 
   position: absolute;
   opacity: 0;
   visibility: hidden;
-  transition: opacity 220ms ease, visibility 0s linear 220ms;
 }
 
-.bike-label[data-on] {
-  opacity: 1;
-  visibility: visible;
-  transition: opacity 220ms ease, visibility 0s;
-}
+.bike-label[data-on] { opacity: 1; visibility: visible; }
 
 .bike-label[data-dim] { opacity: 0.35; }
 
@@ -477,17 +370,19 @@ svg[data-on] .bike-leader[data-active] { stroke: var(--red); stroke-width: 2px; 
   line-height: 1.15;
   white-space: nowrap;
   cursor: pointer;
-  transform: scale(0.6);
-  transition: transform 260ms cubic-bezier(0.2, 1.5, 0.4, 1), background-color 100ms, color 100ms;
+  scale: 0.6;
 }
 
-.bike-label[data-on] button { transform: scale(1); }
+.bike-label[data-on] button { scale: 1; }
+/* 從接著引線的那一側長出來 */
+.bike-label[data-side="left"] button { transform-origin: right; }
+.bike-label[data-side="right"] button { transform-origin: left; }
 .bike-label button:focus-visible { outline: 3px solid var(--red); outline-offset: 3px; }
 /* 跟著舞台縮放，出圖時估的標籤大小才準 */
 .bike-label button strong { font-size: clamp(11px, 1.2cqw, 17px); font-weight: 700; }
-.bike-label button span { font-size: clamp(9px, 0.8cqw, 12px); color: var(--muted-foreground); }
+.bike-label button span { font-size: clamp(9px, 0.8cqw, 12px); color: var(--subtle); }
 .bike-label[data-active] { z-index: 10; }
-.bike-label[data-active] button { background: var(--red); color: #fff; transform: scale(1.04); transition-duration: 100ms; }
+.bike-label[data-active] button { background: var(--red); color: #fff; transform: scale(1.04); }
 .bike-label[data-active] button span { color: #ffe3dc; }
 
 @media (max-aspect-ratio: 1/1) {
@@ -519,7 +414,6 @@ svg[data-on] .bike-leader[data-active] { stroke: var(--red); stroke-width: 2px; 
   background: var(--surface);
   font-family: var(--font-open-huninn), system-ui, sans-serif;
   white-space: normal;
-  animation: bike-panel-in 120ms ease-out;
 }
 
 .bike-label[data-side="left"] .bike-label-panel { right: 0; }
@@ -527,11 +421,52 @@ svg[data-on] .bike-leader[data-active] { stroke: var(--red); stroke-width: 2px; 
 .bike-label[data-up] .bike-label-panel { top: auto; bottom: calc(100% + 8px); }
 .bike-label-panel .bike-card-desc { margin-bottom: 10px; }
 
+/* 拆完後依序出現：點彈出，線從點畫到標籤，標籤最後才出現；每個熱區錯開一點。
+   往回捲時倒著收：標籤、線、點。零件這時已經在動，所以同時收而且快一點。
+   出場用 animation，因為點和線掛上頁面時已經是出現的狀態；收起用 transition */
+@media (prefers-reduced-motion: no-preference) {
+  .bike-dot { transition: opacity 100ms ease-in 180ms, transform 100ms ease-in 180ms; }
+  .bike-leader { transition: stroke-dashoffset 120ms ease-in 80ms; }
+  .bike-label { transition: opacity 100ms ease-in, visibility 0s linear 100ms; }
+  .bike-label button { transition: scale 100ms ease-in; }
+
+  .bike-dot[data-on] {
+    transition: opacity 200ms ease, background-color 100ms;
+    animation: bike-dot-in 200ms cubic-bezier(0.2, 1.5, 0.4, 1) calc(var(--i) * 90ms) backwards;
+  }
+
+  svg[data-on] .bike-leader {
+    transition: opacity 200ms ease, stroke 100ms;
+    animation: bike-leader-in 280ms ease-in-out calc(var(--i) * 90ms + 160ms) backwards;
+  }
+
+  .bike-label[data-on] { transition: opacity 220ms ease; }
+
+  .bike-label[data-on] button {
+    transition: transform 260ms cubic-bezier(0.2, 1.5, 0.4, 1), background-color 100ms, color 100ms;
+    animation: bike-label-in 260ms cubic-bezier(0.2, 1.5, 0.4, 1) calc(var(--i) * 90ms + 420ms) backwards;
+  }
+
+  .bike-label-panel { animation: bike-panel-in 120ms ease-out; }
+}
+
+@keyframes bike-dot-in {
+  from { opacity: 0; transform: scale(0); }
+}
+
+@keyframes bike-leader-in {
+  from { stroke-dashoffset: 1.05; }
+}
+
+@keyframes bike-label-in {
+  from { opacity: 0; visibility: hidden; scale: 0.6; }
+}
+
 @keyframes bike-panel-in {
   from { opacity: 0; transform: translateY(-4px); }
 }
 
-.bike-card-part { margin: 0; font-size: 12px; color: var(--red); font-weight: 700; }
+.bike-card-part { margin: 0; font-size: 12px; color: var(--brown); font-weight: 700; }
 .bike-card-title { margin: 2px 0 4px; font-size: 22px; font-weight: 700; color: var(--ink); line-height: 1.2; }
 .bike-card-desc { margin: 0 0 12px; font-size: 14px; color: var(--subtle); line-height: 1.5; }
 
@@ -588,7 +523,5 @@ svg[data-on] .bike-leader[data-active] { stroke: var(--red); stroke-width: 2px; 
 
 @media (prefers-reduced-motion: reduce) {
   .bike-cue-play { animation: none; }
-  .bike-label button, .bike-label, .bike-sheet, .bike-leader { transition: none; }
-  .bike-label-panel { animation: none; }
-  .bike-dot { transition: none; }
+  .bike-sheet { transition: none; }
 }

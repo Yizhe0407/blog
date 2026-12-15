@@ -20,6 +20,9 @@ export function chunkKey(chunk: number): string {
   return `s${String(chunk).padStart(2, "0")}.bin`
 }
 
+/** 每格的鏡頭與各零件位移。 */
+export const POSES_KEY = "poses.bin"
+
 export function hashedName(key: string, hash: string): string {
   const dot = key.lastIndexOf(".")
   return `${key.slice(0, dot)}.${hash}${key.slice(dot)}`

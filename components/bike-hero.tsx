@@ -9,6 +9,7 @@ import { useRouter } from "next/navigation"
 import {
   type HotspotKey,
   type Layout,
+  approach,
   colorToHotspot,
   crossedCues,
   explodeProgress,
@@ -22,11 +23,11 @@ import {
   progressToFrame,
   cropStyle,
   sectionProgress,
-  stepToward,
 } from "@/lib/bike-sequence"
 import { FRAME_COUNT, ID_COLORS, LAYOUTS } from "@/lib/bike-sequence.generated"
 import { type Placement, type Rect, type Stage, cellMap, layoutLabels, panelUp } from "@/lib/bike-labels"
-import { CHUNK_COUNT, createStrokeCanvas, fetchChunk, fillUrl, frameCache } from "@/lib/bike-strokes"
+import { CHUNK_COUNT, createStrokeCanvas, fetchChunk, fetchPoses, fillUrl, frameCache } from "@/lib/bike-strokes"
+import { decodeFrame, poseAt } from "@/lib/bike-strokes-codec"
 
 export type BikeSpot = {
   part: string
@@ -96,7 +97,6 @@ export function BikeHero({ scrollHeight = "320vh", className, children, spots }:
   const router = useRouter()
   const sectionRef = useRef<HTMLElement>(null)
   const stageRef = useRef<HTMLDivElement>(null)
-  const framesRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const vectorRef = useRef<{ setFill: (img: HTMLImageElement) => void; redraw: (lit: HotspotKey | null) => void } | null>(null)
   const posterRef = useRef<HTMLImageElement>(null)
@@ -106,27 +106,36 @@ export function BikeHero({ scrollHeight = "320vh", className, children, spots }:
   const leaveTimer = useRef(0)
   const labelRefs = useRef<Partial<Record<HotspotKey, HTMLButtonElement | null>>>({})
   const panelRef = useRef<HTMLDivElement>(null)
+  const sheetRef = useRef<HTMLDivElement>(null)
   const stageMap = useRef<Stage | null>(null)
   const via = useRef("")
 
   const layout = useSyncExternalStore<Layout | null>(subscribe, layoutNow, () => null)
-  const still = useSyncExternalStore(subscribe, stillNow, () => false)
+  const prefersStill = useSyncExternalStore(subscribe, stillNow, () => false)
+  // 筆畫下載不到就改用靜態圖
+  const [failed, setFailed] = useState(false)
+  const still = prefersStill || failed
+  // 顯示卡資源被系統收回（手機切到背景常見）再還回來時加一，整個重畫
+  const [glRound, setGlRound] = useState(0)
   const [done, setDone] = useState(false)
+  // 拆完過一次就留著判定圖與標籤位置，往回捲時標籤才有東西可以收
+  const [opened, setOpened] = useState(false)
   const [active, setActive] = useState<HotspotKey | null>(null)
   const [pinned, setPinned] = useState(false)
+  // 面板收起的動畫期間還要有內容
+  const [sheetKey, setSheetKey] = useState<HotspotKey | null>(null)
   const [randomHref, setRandomHref] = useState<string | null>(null)
-  const [frame, setFrame] = useState<{ width: number; avif: boolean; vector: boolean } | null>(null)
+  const [frame, setFrame] = useState<{ layout: Layout; width: number; avif: boolean; vector: boolean } | null>(null)
   const [mapReady, setMapReady] = useState(false)
   const [placed, setPlaced] = useState<{ w: number; h: number; at: Partial<Record<HotspotKey, Placement>> } | null>(null)
   const [panelOnTop, setPanelOnTop] = useState(false)
 
-  // 影格序列：建立一疊 <img>，用 visibility 切換，解碼交給瀏覽器管理
+  // 捲動時用 WebGL 畫筆畫；不動或沒有 WebGL2 時只放一張拆好的圖
   useEffect(() => {
-    const box = framesRef.current
     const stage = stageRef.current
     const section = sectionRef.current
     const poster = posterRef.current
-    if (!layout || !box || !stage || !section || !poster) return
+    if (!layout || !stage || !section || !poster) return
 
     const data = LAYOUTS[layout]
     const cropWidth = stage.clientWidth * (data.crop[2] - data.crop[0])
@@ -137,19 +146,22 @@ export function BikeHero({ scrollHeight = "320vh", className, children, spots }:
     const canvas = canvasRef.current
     const strokes = !still && canvas ? createStrokeCanvas(canvas, "#f7f4ee", "#1f1c19", "#e04a2f") : null
 
-    const imgs: HTMLImageElement[] = []
     const available = new Set<number>()
     let shown = -1
-    let current = strokes ? 0 : LAST
+    let drawn = -1
+    let poses: Float32Array | null = null
+    let current = 0
     let target = current
     let raf = 0
     let tick = 0
+    let last = 0
     let cancelled = false
     const abort = new AbortController()
 
     let lit: HotspotKey | null = null
-    setFrame({ width, avif, vector: !!strokes })
-    const cache = frameCache()
+    setFrame({ layout, width, avif, vector: !!strokes })
+    const size = [data.width, data.height]
+    const cache = frameCache((i, bytes) => decodeFrame(bytes, poseAt(poses!, FRAME_COUNT, i), size))
     // 直式版面拆開時舞台會放大到全寬，算出全寬的大小與要往畫面中心移多少
     const row = stage.parentElement!
     const frame = row.parentElement!
@@ -161,91 +173,59 @@ export function BikeHero({ scrollHeight = "320vh", className, children, spots }:
     const sizeCanvas = () => {
       if (!canvas) return false
       const dpr = Math.min(window.devicePixelRatio || 1, 3)
-      const k = Math.max(1, fullWidth() / stage.clientWidth)
-      const w = Math.round(canvas.clientWidth * k * dpr)
-      const h = Math.round(canvas.clientHeight * k * dpr)
+      const [x0, y0, x1, y1] = data.crop
+      const full = fullWidth() * dpr
+      const w = Math.round(full * (x1 - x0))
+      const h = Math.round(full * (data.height / data.width) * (y1 - y0))
       if (w === canvas.width && h === canvas.height) return false
       canvas.width = w
       canvas.height = h
       return true
     }
-    const drawStrokes = (i: number) => {
-      const segs = strokes && canvas ? cache.get(i) : null
-      if (!segs || !canvas) return
+    // 用最近一格的筆畫，重投影到目前捲到的時間點
+    const drawStrokes = () => {
+      const segs = strokes && canvas && poses && shown >= 0 ? cache.get(shown) : null
+      if (!segs || !canvas || strokes!.lost()) return
       const fw = data.width * (data.crop[2] - data.crop[0])
       const view: [number, number, number] = [data.crop[0] * data.width, data.crop[1] * data.height, canvas.width / fw]
-      strokes!.draw(segs, view, [data.width, data.height], lit ? ID_COLORS[lit] : null)
+      strokes!.draw(segs, poseAt(poses!, FRAME_COUNT, current), view, size, lit ? ID_COLORS[lit] : null)
       canvas.style.visibility = "visible"
     }
     if (strokes) {
       vectorRef.current = {
         setFill: (img) => {
           strokes.setFill(img)
-          if (shown >= 0) drawStrokes(shown)
+          drawStrokes()
         },
         redraw: (key) => {
           lit = key
-          if (shown >= 0) drawStrokes(shown)
+          drawStrokes()
         },
       }
     }
     const ro = new ResizeObserver(() => {
-      if (sizeCanvas() && shown >= 0) drawStrokes(shown)
+      if (sizeCanvas()) drawStrokes()
     })
+    const onLost = (e: Event) => {
+      // 不擋掉的話瀏覽器不會還回來
+      e.preventDefault()
+      canvas!.style.visibility = "hidden"
+    }
+    const onRestored = () => setGlRound((n) => n + 1)
     if (strokes && canvas) {
       sizeCanvas()
       ro.observe(canvas)
-    }
-
-    for (let i = 0; i < (strokes ? 0 : FRAME_COUNT); i++) {
-      const img = document.createElement("img")
-      img.referrerPolicy = "no-referrer"
-      img.alt = ""
-      img.decoding = "async"
-      img.draggable = false
-      img.className = "absolute inset-0 h-full w-full select-none"
-      img.style.visibility = "hidden"
-      box.appendChild(img)
-      imgs.push(img)
+      canvas.addEventListener("webglcontextlost", onLost)
+      canvas.addEventListener("webglcontextrestored", onRestored)
     }
 
     const show = () => {
       const next = nearestAvailable(current, available)
-      if (next === null || next === shown) return
-      if (strokes) {
-        shown = next
-        drawStrokes(next)
-        return
-      }
-      imgs[next].style.visibility = "visible"
-      if (shown >= 0) imgs[shown].style.visibility = "hidden"
-      const dir = shown < 0 ? 1 : Math.sign(next - shown) || 1
+      if (next === null || (next === shown && current === drawn)) return
       shown = next
-      // 先把接下來要播的幾格解好，換格時才不用當場解碼
-      for (let k = 1; k <= 4; k++) {
-        const n = next + dir * k
-        if (available.has(n)) imgs[n].decode().catch(() => {})
-      }
+      drawn = current
+      drawStrokes()
     }
-
-    const load = (indices: number[]) =>
-      Promise.all(
-        indices.map(
-          (i) =>
-            new Promise<void>((resolve) => {
-              const img = imgs[i]
-              img.onload = () => {
-                if (!cancelled) {
-                  available.add(i)
-                  show()
-                }
-                resolve()
-              }
-              img.onerror = () => resolve()
-              img.src = frameSrc(layout, i, width, avif ? "avif" : "webp")
-            }),
-        ),
-      )
 
     const playCues = (from: number, to: number) => {
       for (const i of crossedCues(from, to, data.cues)) {
@@ -257,30 +237,34 @@ export function BikeHero({ scrollHeight = "320vh", className, children, spots }:
       }
     }
 
-    const step = () => {
+    const step = (now: number) => {
       tick = 0
       const prev = current
-      current = stepToward(current, target)
+      current = approach(current, target, last ? Math.min(50, now - last) : 16)
+      last = now
       stage.style.setProperty("--explode", String(current / LAST))
       playCues(prev, current)
       show()
-      const finished = current === LAST
+      // 車子還沒畫出來就不算拆完，標籤才不會浮在組好的車上
+      const finished = current === LAST && shown >= 0
       setDone(finished)
+      if (finished) setOpened(true)
       if (!finished) {
         setActive(null)
         setPinned(false)
       }
       if (current !== target) tick = requestAnimationFrame(step)
+      else last = 0
     }
 
-    const update = () => {
+    const update = (now: number) => {
       raf = 0
       const rect = section.getBoundingClientRect()
       const p = explodeProgress(sectionProgress(rect.top, section.offsetHeight, window.innerHeight))
       target = progressToFrame(p)
       // 直式版面的文案容器是 display: contents，透明度要設在文案本身
       for (const el of fadeRef.current?.children ?? []) (el as HTMLElement).style.opacity = String(Math.max(0, 1 - p / 0.15))
-      if (!tick) step()
+      if (!tick) step(now)
     }
 
     const onScroll = () => {
@@ -291,32 +275,40 @@ export function BikeHero({ scrollHeight = "320vh", className, children, spots }:
       onScroll()
     }
 
-    const loadChunk = (k: number) =>
-      fetchChunk(layout, k, abort.signal).then((frames) => {
-        if (cancelled) return
-        cache.add(frames)
-        frames.forEach((_, i) => available.add(i))
-        show()
-      })
+    const addFrames = (frames: Map<number, Uint8Array>) => {
+      if (cancelled) return
+      cache.add(frames)
+      frames.forEach((_, i) => available.add(i))
+      onScroll()
+      show()
+    }
+    const loadChunk = (k: number) => fetchChunk(layout, k, abort.signal).then(addFrames)
 
     if (strokes) {
-      loadChunk(0)
-        .then(() => Promise.all(Array.from({ length: CHUNK_COUNT - 1 }, (_, k) => loadChunk(k + 1))))
-        .catch(() => {})
+      Promise.all([fetchPoses(layout, abort.signal), fetchChunk(layout, 0, abort.signal)]).then(
+        ([table, frames]) => {
+          if (cancelled) return
+          poses = table
+          addFrames(frames)
+          // 少了幾包也能用最近的一格重投影，不必整個放棄
+          for (let k = 1; k < CHUNK_COUNT; k++) loadChunk(k).catch(() => {})
+        },
+        () => {
+          if (!cancelled) setFailed(true)
+        },
+      )
       window.addEventListener("scroll", onScroll, { passive: true })
       window.addEventListener("resize", onResize)
       measure()
-      update()
-    } else {
-      load([LAST]).then(() => {
-        if (!cancelled) setDone(true)
-      })
+      update(performance.now())
     }
 
     return () => {
       cancelled = true
       abort.abort()
       ro.disconnect()
+      canvas?.removeEventListener("webglcontextlost", onLost)
+      canvas?.removeEventListener("webglcontextrestored", onRestored)
       vectorRef.current = null
       strokes?.dispose()
       if (canvas) canvas.style.visibility = "hidden"
@@ -325,16 +317,12 @@ export function BikeHero({ scrollHeight = "320vh", className, children, spots }:
       window.removeEventListener("scroll", onScroll)
       window.removeEventListener("resize", onResize)
       stage.style.removeProperty("--explode")
-      for (const img of imgs) {
-        img.onload = img.onerror = null
-        img.remove()
-      }
     }
-  }, [layout, still])
+  }, [layout, still, glRound])
 
   // 拆完才需要點擊判定圖
   useEffect(() => {
-    if (!layout || !done) return
+    if (!layout || !opened) return
     let cancelled = false
     const img = new Image()
     // 圖在 R2，要讀像素就得用 CORS 載入，否則 canvas 會被標成不可讀
@@ -358,13 +346,14 @@ export function BikeHero({ scrollHeight = "320vh", className, children, spots }:
       cancelled = true
       idmap.current = null
       setMapReady(false)
+      setPlaced(null)
     }
-  }, [layout, done])
+  }, [layout, still, opened, glRound])
 
-  // 標籤擺位要用實際的標籤大小，所以等字型載好、標籤量得到才算；舞台大小變了就重算
+  // 標籤擺位要用實際的標籤大小，所以等字型載好、標籤量得到才算；拆完的狀態下舞台大小變了就重算
   useEffect(() => {
     const stage = stageRef.current
-    if (!layout || !mapReady || !stage) return
+    if (!layout || !mapReady || !done || !stage) return
     let cancelled = false
     let raf = 0
     const run = () => {
@@ -420,9 +409,8 @@ export function BikeHero({ scrollHeight = "320vh", className, children, spots }:
       cancelled = true
       cancelAnimationFrame(raf)
       ro.disconnect()
-      setPlaced(null)
     }
-  }, [layout, mapReady])
+  }, [layout, mapReady, done])
 
   useEffect(() => {
     vectorRef.current?.redraw(active)
@@ -453,17 +441,25 @@ export function BikeHero({ scrollHeight = "320vh", className, children, spots }:
     return () => window.removeEventListener("scroll", onScroll)
   }, [active, pinned])
 
+  // 焦點在手機面板裡時還給原本的標籤，否則鍵盤與螢幕報讀會回到頁首
+  const close = useCallback(() => {
+    if (active && sheetRef.current?.contains(document.activeElement)) labelRefs.current[active]?.focus({ preventScroll: true })
+    setActive(null)
+    setPinned(false)
+  }, [active])
+
+  useEffect(() => {
+    if (pinned) sheetRef.current?.focus({ preventScroll: true })
+  }, [pinned])
+
   useEffect(() => {
     if (!active) return
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        setActive(null)
-        setPinned(false)
-      }
+      if (e.key === "Escape") close()
     }
     window.addEventListener("keydown", onKey)
     return () => window.removeEventListener("keydown", onKey)
-  }, [active])
+  }, [active, close])
 
   useEffect(() => {
     const timer = leaveTimer
@@ -478,6 +474,7 @@ export function BikeHero({ scrollHeight = "320vh", className, children, spots }:
       setRandomHref(list && list.length > 0 ? list[Math.floor(Math.random() * list.length)] : null)
       setActive(key)
       setPinned(pin)
+      if (pin) setSheetKey(key)
     },
     [spots],
   )
@@ -515,6 +512,11 @@ export function BikeHero({ scrollHeight = "320vh", className, children, spots }:
     return k
   }
 
+  const showParts = () => {
+    setDone(true)
+    setOpened(true)
+  }
+
   const keep = () => {
     window.clearTimeout(leaveTimer.current)
     leaveTimer.current = 0
@@ -540,30 +542,29 @@ export function BikeHero({ scrollHeight = "320vh", className, children, spots }:
 
   const onClick = (e: ReactPointerEvent<HTMLDivElement>) => {
     // 標籤與說明框自己處理點擊；否則說明框底下是背景時會先被關掉，裡面的連結點不到
-    if (!done || (e.target as Element).closest(".bike-label")) return
+    if (!done || e.button !== 0 || (e.target as Element).closest(".bike-label")) return
     const k = hit(e)
-    if (!k) {
-      setActive(null)
-      setPinned(false)
-      return
-    }
+    if (!k) return close()
     if (e.pointerType === "mouse") go(k)
     else open(k, true)
   }
 
   const data = layout ? LAYOUTS[layout] : null
   const tall = layout === "tall"
-  const spot = active ? spots[active] : null
-  const spotHref = spot ? randomHref ?? spot.href : ""
+  // 剛換版面時 frame 還是上一個版面的，尺寸對不上
+  const stillFrame = frame && frame.layout === layout && !frame.vector ? frame : null
+  const sheet = sheetKey && spots[sheetKey]
+  const sheetOpen = !!active && pinned
 
   return (
     <section
       ref={sectionRef}
-      style={{ ...CROP_VARS, height: still ? "100svh" : scrollHeight }}
+      data-still={still || undefined}
+      style={{ ...CROP_VARS, height: still ? undefined : scrollHeight }}
       className={`bike-hero relative ${className ?? ""}`}
     >
       {/* 直式版面上下是文案，車子在中間那一列置中，舞台超出的部分壓在文案底下 */}
-      <div className="sticky top-0 h-screen h-[100svh] overflow-hidden portrait:grid portrait:grid-rows-[auto_minmax(0,1fr)_auto]">
+      <div className="bike-frame sticky top-0 h-screen h-[100svh] overflow-hidden portrait:grid portrait:grid-rows-[auto_minmax(0,1fr)_auto]">
         <div className="bike-row flex h-full w-full items-center justify-center portrait:row-start-2">
           <div
             ref={stageRef}
@@ -593,16 +594,27 @@ export function BikeHero({ scrollHeight = "320vh", className, children, spots }:
                 />
               </picture>
 
-              <div ref={framesRef} className="absolute inset-0" />
+              {stillFrame && (
+                // eslint-disable-next-line @next/next/no-img-element -- 影格已預先壓好尺寸，next/image 只會多一次重新編碼
+                <img
+                  src={frameSrc(stillFrame.layout, LAST, stillFrame.width, stillFrame.avif ? "avif" : "webp")}
+                  alt=""
+                  referrerPolicy="no-referrer"
+                  draggable={false}
+                  className="absolute inset-0 h-full w-full select-none"
+                  onLoad={showParts}
+                  onError={showParts}
+                />
+              )}
               <canvas ref={canvasRef} className="absolute inset-0 h-full w-full" style={{ visibility: "hidden" }} />
 
-              {layout && done && frame?.avif && !frame.vector && (
+              {done && stillFrame?.avif && (
                 <div className="pointer-events-none absolute inset-0">
                   {data!.hotspots.map((h) => (
                     // eslint-disable-next-line @next/next/no-img-element -- 影格已預先壓好尺寸，next/image 只會多一次重新編碼
                     <img
                       key={h.key}
-                      src={highlightSrc(layout, h.key as HotspotKey, frame.width)}
+                      src={highlightSrc(stillFrame.layout, h.key as HotspotKey, stillFrame.width)}
                       alt=""
                       referrerPolicy="no-referrer"
                       className="absolute inset-0 h-full w-full"
@@ -632,8 +644,9 @@ export function BikeHero({ scrollHeight = "320vh", className, children, spots }:
 
                 {placed && (
                   <svg
-                    className="pointer-events-none absolute inset-0 h-full w-full"
-                    viewBox={`0 0 ${placed.w} ${placed.h}`}
+                    className="pointer-events-none absolute left-0 top-0 overflow-visible"
+                    width={placed.w}
+                    height={placed.h}
                     aria-hidden="true"
                     data-on={done || undefined}
                   >
@@ -644,8 +657,9 @@ export function BikeHero({ scrollHeight = "320vh", className, children, spots }:
                         <path
                           key={h.key}
                           className="bike-leader"
-                          style={{ transitionDelay: done ? `${i * 70}ms` : "0ms" }}
-                          d={`M${p.label[0]} ${p.label[1]}H${p.bend[0]}L${p.anchor[0]} ${p.anchor[1]}`}
+                          style={{ "--i": i } as CSSProperties}
+                          pathLength={1}
+                          d={`M${p.anchor[0]} ${p.anchor[1]}L${p.bend[0]} ${p.bend[1]}H${p.label[0]}`}
                           data-dim={(active && active !== h.key) || undefined}
                           data-active={active === h.key || undefined}
                         />
@@ -666,7 +680,7 @@ export function BikeHero({ scrollHeight = "320vh", className, children, spots }:
                           data-on={done || undefined}
                           data-dim={(active && active !== h.key) || undefined}
                           data-active={active === h.key || undefined}
-                          style={{ left: p.anchor[0], top: p.anchor[1], transitionDelay: done ? `${i * 70}ms` : "0ms" }}
+                          style={{ left: p.anchor[0], top: p.anchor[1], "--i": i } as CSSProperties}
                         />
                       )
                     })}
@@ -694,9 +708,13 @@ export function BikeHero({ scrollHeight = "320vh", className, children, spots }:
                         data-on={(done && !!p) || undefined}
                         data-active={active === key || undefined}
                         data-dim={(active && active !== key) || undefined}
-                        style={{ ...pos, transitionDelay: done ? `${i * 70}ms` : "0ms" }}
+                        style={{ ...pos, "--i": i } as CSSProperties}
                         data-side={p?.side}
                         data-up={(expanded && panelOnTop) || undefined}
+                        onBlur={(e) => {
+                          // relatedTarget 是 null 代表點在空白處或切換視窗，不是用 Tab 離開
+                          if (!tall && e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) close()
+                        }}
                       >
                         <button
                           ref={(el) => {
@@ -705,7 +723,7 @@ export function BikeHero({ scrollHeight = "320vh", className, children, spots }:
                           type="button"
                           tabIndex={done ? 0 : -1}
                           onPointerEnter={(e) => e.pointerType === "mouse" && !pinned && open(key, false)}
-                          onFocus={() => open(key, false)}
+                          onFocus={() => !tall && open(key, false)}
                           onPointerDown={(e) => {
                             via.current = e.pointerType
                           }}
@@ -744,33 +762,27 @@ export function BikeHero({ scrollHeight = "320vh", className, children, spots }:
         {tall &&
           createPortal(
             <div
+              ref={sheetRef}
               className="bike-sheet"
-              data-open={(spot && pinned) || undefined}
+              data-open={sheetOpen || undefined}
               role="dialog"
-              aria-hidden={!(spot && pinned)}
-              aria-label={spot?.title}
+              tabIndex={-1}
+              aria-hidden={!sheetOpen}
+              aria-label={sheet?.title}
             >
-              {spot && (
+              {sheet && (
                 <>
-                  <button
-                    type="button"
-                    className="bike-sheet-close"
-                    aria-label="Close"
-                    onClick={() => {
-                      setActive(null)
-                      setPinned(false)
-                    }}
-                  >
+                  <button type="button" className="bike-sheet-close" aria-label="Close" onClick={close}>
                     ×
                   </button>
-                  <p className="bike-card-part">{spot.part}</p>
-                  <p className="bike-card-title">{spot.title}</p>
-                  <p className="bike-card-desc">{spot.desc}</p>
-                  <SpotLink spot={spot} href={spotHref} block />
+                  <p className="bike-card-part">{sheet.part}</p>
+                  <p className="bike-card-title">{sheet.title}</p>
+                  <p className="bike-card-desc">{sheet.desc}</p>
+                  <SpotLink spot={sheet} href={randomHref ?? sheet.href} block />
                 </>
               )}
             </div>,
-            // 頁面轉場的 transform 會讓 fixed 跟著頁面捲，所以掛到 body
+            // sticky 自成一個疊放層，留在裡面會被後面的區塊蓋住，所以掛到 body
             document.body,
           )}
       </div>

@@ -1,5 +1,5 @@
-import { decodeFrame, unpackChunk } from "@/lib/bike-strokes-codec"
-import { HERO_BASE, chunkKey } from "@/lib/bike-files"
+import { FOCAL, MAX_PARTS, OFFSETS, unpackChunk } from "@/lib/bike-strokes-codec"
+import { HERO_BASE, POSES_KEY, chunkKey } from "@/lib/bike-files"
 import { STROKE_CHUNKS, STROKE_LAYOUTS } from "@/lib/bike-strokes.generated"
 
 const fileUrl = (layout: "wide" | "tall", key: string) => `${HERO_BASE}/${layout}/${(STROKE_LAYOUTS[layout].files as Record<string, string>)[key]}`
@@ -20,21 +20,42 @@ export async function fetchChunk(layout: "wide" | "tall", chunk: number, signal?
   return unpackChunk(new Uint8Array(await res.arrayBuffer()))
 }
 
+/** 每格的鏡頭與零件位移，格式見 bike-strokes-codec.ts。 */
+export async function fetchPoses(layout: "wide" | "tall", signal?: AbortSignal): Promise<Float32Array> {
+  const res = await fetch(fileUrl(layout, POSES_KEY), { signal })
+  if (!res.ok) throw new Error(`poses: ${res.status}`)
+  return new Float32Array(await res.arrayBuffer())
+}
+
 export const CHUNK_COUNT = STROKE_CHUNKS.length
 
 const VERT = `#version 300 es
 in vec2 corner;
-in vec4 seg;
+in vec3 from;
+in vec3 to;
 in vec2 rad;
+in float part;
+uniform vec4 camera[3];
+uniform float focal;
+uniform vec3 offsets[${MAX_PARTS}];
+uniform vec2 frame;
 uniform vec4 view;
 uniform vec2 size;
 out vec2 vPos;
 flat out vec4 vSeg;
 flat out vec2 vRad;
+// 回傳出圖座標，z 是這個深度下一個世界單位等於幾個出圖像素
+vec3 project(vec3 p) {
+  vec4 q = vec4(p + offsets[int(part + 0.5)], 1.0);
+  float s = -focal / dot(camera[2], q);
+  return vec3(frame.x * 0.5 + dot(camera[0], q) * s, frame.y * 0.5 - dot(camera[1], q) * s, s);
+}
 void main() {
-  vec2 a = (seg.xy - view.xy) * view.z;
-  vec2 b = (seg.zw - view.xy) * view.z;
-  vec2 r = rad * view.z;
+  vec3 p0 = project(from);
+  vec3 p1 = project(to);
+  vec2 a = (p0.xy - view.xy) * view.z;
+  vec2 b = (p1.xy - view.xy) * view.z;
+  vec2 r = rad * vec2(p0.z, p1.z) * view.z;
   float m = max(r.x, r.y) + 1.0;
   vec2 d = b - a;
   float len = length(d);
@@ -117,7 +138,7 @@ void main() {
 const hex = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255)
 
 /**
- * 在 canvas 上畫一格筆畫。view = 畫面左上角在出圖座標中的位置與縮放（出圖像素 → canvas 像素）。
+ * 在 canvas 上畫筆畫。view = 畫面左上角在出圖座標中的位置與縮放（出圖像素 → canvas 像素）。
  * 回傳 null 表示瀏覽器不支援 WebGL2。
  */
 export function createStrokeCanvas(canvas: HTMLCanvasElement, paper: string, ink: string, red: string) {
@@ -167,14 +188,17 @@ export function createStrokeCanvas(canvas: HTMLCanvasElement, paper: string, ink
   gl.vertexAttribPointer(lc, 2, gl.FLOAT, false, 0, 0)
   const segs = gl.createBuffer()
   gl.bindBuffer(gl.ARRAY_BUFFER, segs)
-  const ls = gl.getAttribLocation(prog, "seg")
-  const lr = gl.getAttribLocation(prog, "rad")
-  gl.enableVertexAttribArray(ls)
-  gl.vertexAttribPointer(ls, 4, gl.FLOAT, false, 24, 0)
-  gl.vertexAttribDivisor(ls, 1)
-  gl.enableVertexAttribArray(lr)
-  gl.vertexAttribPointer(lr, 2, gl.FLOAT, false, 24, 16)
-  gl.vertexAttribDivisor(lr, 1)
+  for (const [name, size, at] of [["from", 3, 0], ["to", 3, 12], ["rad", 2, 24], ["part", 1, 32]] as const) {
+    const loc = gl.getAttribLocation(prog, name)
+    gl.enableVertexAttribArray(loc)
+    gl.vertexAttribPointer(loc, size, gl.FLOAT, false, 36, at)
+    gl.vertexAttribDivisor(loc, 1)
+  }
+  let uploaded: Float32Array | null = null
+
+  const uCamera = gl.getUniformLocation(prog, "camera")
+  const uFocal = gl.getUniformLocation(prog, "focal")
+  const uOffsets = gl.getUniformLocation(prog, "offsets")
 
   const uView = gl.getUniformLocation(prog, "view")
   const uSize = gl.getUniformLocation(prog, "size")
@@ -198,8 +222,8 @@ export function createStrokeCanvas(canvas: HTMLCanvasElement, paper: string, ink
       gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false)
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img)
     },
-    /** lit：要塗紅的熱區在判定圖上的顏色（0–255），frame：出圖尺寸。 */
-    draw(data: Float32Array, view: [x: number, y: number, scale: number], frame: readonly number[], lit?: readonly number[] | null) {
+    /** data：筆畫（decodeFrame），pose：要畫的那一刻的姿勢（poseAt），lit：要塗紅的熱區在判定圖上的顏色（0–255），frame：出圖尺寸。 */
+    draw(data: Float32Array, pose: Float32Array, view: [x: number, y: number, scale: number], frame: readonly number[], lit?: readonly number[] | null) {
       gl.viewport(0, 0, canvas.width, canvas.height)
       gl.clearColor(bg[0], bg[1], bg[2], 1)
       gl.clear(gl.COLOR_BUFFER_BIT)
@@ -218,13 +242,19 @@ export function createStrokeCanvas(canvas: HTMLCanvasElement, paper: string, ink
       gl.uniform4f(uView, view[0], view[1], view[2], 0)
       gl.uniform2f(uSize, canvas.width, canvas.height)
       gl.uniform1i(uLit, lit && fillTex ? 1 : 0)
+      gl.uniform2f(uFrame, frame[0], frame[1])
+      gl.uniform4fv(uCamera, pose.subarray(0, FOCAL))
+      gl.uniform1f(uFocal, pose[FOCAL])
+      gl.uniform3fv(uOffsets, pose.subarray(OFFSETS))
       if (lit && fillTex) {
-        gl.uniform2f(uFrame, frame[0], frame[1])
         gl.uniform3f(uKey, lit[0] / 255, lit[1] / 255, lit[2] / 255)
       }
       gl.bindBuffer(gl.ARRAY_BUFFER, segs)
-      gl.bufferData(gl.ARRAY_BUFFER, data, gl.STREAM_DRAW)
-      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, data.length / 6)
+      if (data !== uploaded) {
+        gl.bufferData(gl.ARRAY_BUFFER, data, gl.DYNAMIC_DRAW)
+        uploaded = data
+      }
+      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, data.length / 9)
     },
     lost: () => gl.isContextLost(),
     dispose() {
@@ -241,15 +271,13 @@ export function createStrokeCanvas(canvas: HTMLCanvasElement, paper: string, ink
 }
 
 /** 解碼結果留最近幾格，來回捲動時不用重解。 */
-export function frameCache(limit = 8) {
+export function frameCache(decode: (i: number, bytes: Uint8Array) => Float32Array, limit = 8) {
   const raw = new Map<number, Uint8Array>()
   const done = new Map<number, Float32Array>()
   return {
     add(frames: Map<number, Uint8Array>) {
       frames.forEach((v, k) => raw.set(k, v))
     },
-    has: (i: number) => raw.has(i),
-    keys: () => new Set(raw.keys()),
     get(i: number): Float32Array | null {
       const hit = done.get(i)
       if (hit) {
@@ -259,7 +287,7 @@ export function frameCache(limit = 8) {
       }
       const bytes = raw.get(i)
       if (!bytes) return null
-      const segs = decodeFrame(bytes)
+      const segs = decode(i, bytes)
       done.set(i, segs)
       if (done.size > limit) done.delete(done.keys().next().value!)
       return segs

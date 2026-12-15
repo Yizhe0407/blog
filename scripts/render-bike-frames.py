@@ -9,7 +9,8 @@
   以及 focus.png（只塗各熱區的代表零件，給標籤找引線的落點）。
 --idmap 只出 idmap.png 與 focus.png（向量版不需要高亮圖，紅色填色由前端依 idmap 畫）。
 --strokes 不出圖，改寫每格的線稿筆畫 strokes-NNN.json：outline／inner 各是一串筆畫，
-  每點 [x, y, 半寬]，單位是出圖像素。給前端用 WebGL 重畫，線條與出圖一致。
+  每筆是 {part: 零件編號, points: [[x, y, 半寬, 深度], ...]}，x、y、半寬的單位是出圖像素。
+  另外寫 poses.json：每格的鏡頭與各零件位移，前端靠它把筆畫算到任意時間點。
 
 .blend 原本的動畫會被清掉，拆法在這支腳本裡重新定義。
 """
@@ -23,6 +24,7 @@ import bmesh
 import bpy
 from bpy_extras.object_utils import world_to_camera_view
 from mathutils import Euler, Vector
+from mathutils.bvhtree import BVHTree
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
@@ -371,14 +373,49 @@ def frame_camera(k):
     bpy.context.view_layer.update()
 
 
-def set_pose(k):
-    # 取景時每次 update 都會觸發線稿重算，關掉能快幾十倍
+def camera_path():
+    """每格都貼緊最外側的零件取景，最外側換人時鏡頭會急轉，所以把位置沿時間平滑；頭尾兩格不變。"""
+    last = OPTS["count"] - 1
+    raw = []
+    for i in range(last + 1):
+        pose(i / last)
+        frame_camera(i / last)
+        raw.append(cam.location.copy())
+
+    def at(i):
+        if i < 0:
+            return 2 * raw[0] - raw[-i]
+        return 2 * raw[last] - raw[2 * last - i] if i > last else raw[i]
+
+    sigma = 0.042 * last
+    reach = min(last, int(4 * sigma))
+    weights = [(d, M.exp(-d * d / (2 * sigma * sigma))) for d in range(-reach, reach + 1)]
+    total = sum(w for _, w in weights)
+    return [sum((at(i + d) * w for d, w in weights), Vector()) / total for i in range(last + 1)]
+
+
+def show_lineart(on):
     for m in LINEART:
-        m.show_viewport = False
+        m.show_viewport = on
+
+
+def place(i):
+    k = i / (OPTS["count"] - 1)
     pose(k)
     frame_camera(k)
-    for m in LINEART:
-        m.show_viewport = True
+    cam.location = CAMERA_PATH[i]
+    bpy.context.view_layer.update()
+
+
+def set_pose(i):
+    show_lineart(False)
+    place(i)
+    show_lineart(True)
+
+
+# 取景時每次 update 都會觸發線稿重算，關掉能快幾十倍
+show_lineart(False)
+CAMERA_PATH = camera_path()
 
 
 def boxes():
@@ -405,14 +442,14 @@ def main():
             base = os.path.join(out, f"src-{i:03d}")
             if os.path.exists(base + ".png") and os.path.exists(base + ".json"):
                 continue
-            set_pose(i / (count - 1))
+            set_pose(i)
             with open(base + ".json", "w", encoding="utf-8") as f:
                 json.dump(boxes(), f, ensure_ascii=False)
             render(base + ".png")
             print(f"[render-bike] {OPTS['layout']} {i + 1}/{count}", flush=True)
         return
 
-    set_pose(1.0)
+    set_pose(count - 1)
     for spot in ([] if OPTS["idmap"] else HOTSPOTS):
         parts = set(spot["parts"])
         paint(lambda name: RED if name in parts else PAPER)
@@ -437,7 +474,21 @@ def main():
     print(f"[render-bike] {OPTS['layout']} focus", flush=True)
 
 
-def strokes_of(obj):
+def surface(o):
+    bm = bmesh.new()
+    bm.from_mesh(o.data)
+    tree = BVHTree.FromBMesh(bm)
+    bm.free()
+    return tree
+
+
+def part_of(points, trees):
+    """筆畫都貼在零件表面上，取樣幾點找最近的零件。"""
+    picks = [points[round(q * (len(points) - 1) / 6)] for q in range(7)]
+    return min(range(len(trees)), key=lambda n: sum(trees[n][0].find_nearest(trees[n][1] @ p)[3] for p in picks))
+
+
+def strokes_of(obj, trees):
     dg = bpy.context.evaluated_depsgraph_get()
     ev = obj.evaluated_get(dg)
     mw = ev.matrix_world
@@ -458,24 +509,36 @@ def strokes_of(obj):
         dr.attributes["radius"].data.foreach_get("value", rad)
         offs = [o.value for o in dr.curve_offsets]
         for a, b in zip(offs[:-1], offs[1:]):
+            world = [mw @ Vector(pos[j * 3:j * 3 + 3]) for j in range(a, b)]
             pts = []
-            for j in range(a, b):
-                p = mw @ Vector(pos[j * 3:j * 3 + 3])
+            for j, p in zip(range(a, b), world):
                 v = world_to_camera_view(s, cam, p)
                 depth = -(to_cam @ p).z
-                pts.append([round(v.x * W, 2), round((1 - v.y) * H, 2), round(rad[j] * focal / depth, 3)])
-            out.append(pts)
+                pts.append([round(v.x * W, 2), round((1 - v.y) * H, 2), round(rad[j] * focal / depth, 3), round(depth, 3)])
+            out.append({"part": part_of(world, trees), "points": pts})
     return out
 
 
 def export_strokes():
     count = OPTS["count"]
+    poses = []
+    for i in range(count):
+        place(i)
+        poses.append({
+            "camera": [v for row in cam.matrix_world.inverted()[:3] for v in row],
+            "focal": cam.data.lens / cam.data.sensor_width * W,
+            "offsets": [v for o in meshes for v in o.location - HOME[o.name]],
+        })
+    with open(os.path.join(OPTS["out"], "poses.json"), "w", encoding="utf-8") as f:
+        json.dump(poses, f, separators=(",", ":"))
+    surfaces = [surface(o) for o in meshes]
     for i in range(OPTS["from"], OPTS["to"] + 1):
         path = os.path.join(OPTS["out"], f"strokes-{i:03d}.json")
         if os.path.exists(path):
             continue
-        set_pose(i / (count - 1))
-        data = {"width": W, "height": H, "outline": strokes_of(outline) + strokes_of(detail), "inner": strokes_of(gp), "boxes": boxes()}
+        set_pose(i)
+        trees = [(t, o.matrix_world.inverted()) for t, o in zip(surfaces, meshes)]
+        data = {"width": W, "height": H, "outline": strokes_of(outline, trees) + strokes_of(detail, trees), "inner": strokes_of(gp, trees), "boxes": boxes()}
         with open(path, "w", encoding="utf-8") as f:
             json.dump(data, f, ensure_ascii=False, separators=(",", ":"))
         print(f"[render-bike] {OPTS['layout']} strokes {i + 1}/{count}", flush=True)

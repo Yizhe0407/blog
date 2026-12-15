@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest"
 
 import { FRAME_COUNT, LAYOUTS } from "@/lib/bike-sequence.generated"
 import {
+  approach,
   colorToHotspot,
   cropStyle,
   crossedCues,
@@ -15,7 +16,6 @@ import {
   pickWidth,
   progressToFrame,
   sectionProgress,
-  stepToward,
 } from "@/lib/bike-sequence"
 
 describe("資產路徑", () => {
@@ -96,7 +96,7 @@ describe("progressToFrame", () => {
   it("對應到 0..count-1", () => {
     expect(progressToFrame(0, 72)).toBe(0)
     expect(progressToFrame(1, 72)).toBe(71)
-    expect(progressToFrame(0.5, 72)).toBe(36)
+    expect(progressToFrame(0.5, 72)).toBe(35.5)
     expect(progressToFrame(-1, 72)).toBe(0)
     expect(progressToFrame(Number.NaN, 72)).toBe(0)
   })
@@ -125,27 +125,22 @@ describe("nearestAvailable", () => {
   })
 })
 
-describe("stepToward", () => {
-  it("差距小時一次走一格", () => {
-    expect(stepToward(0, 6)).toBe(1)
-    expect(stepToward(6, 0)).toBe(5)
+describe("approach", () => {
+  it("往目標靠近但不超過", () => {
+    expect(approach(0, 10, 16)).toBeGreaterThan(0)
+    expect(approach(0, 10, 1000)).toBe(10)
+    expect(approach(10, 0, 16)).toBeLessThan(10)
+    expect(approach(40, 40, 16)).toBe(40)
   })
 
-  it("差距大時步伐放大，但不會超過目標", () => {
-    expect(stepToward(0, 40)).toBe(8)
-    expect(stepToward(39, 40)).toBe(40)
-    expect(stepToward(40, 40)).toBe(40)
+  it("60Hz 與 120Hz 走的距離一樣", () => {
+    expect(approach(approach(0, 71, 8), 71, 8)).toBeCloseTo(approach(0, 71, 16))
   })
 
-  it("從任何位置都會在有限步內到達", () => {
+  it("一秒內從頭追到尾，而且剛好停在目標", () => {
     let cur = 0
-    let steps = 0
-    while (cur !== 71 && steps < 100) {
-      cur = stepToward(cur, 71)
-      steps++
-    }
+    for (let ms = 0; ms < 1000; ms += 16) cur = approach(cur, 71, 16)
     expect(cur).toBe(71)
-    expect(steps).toBeLessThan(30)
   })
 })
 

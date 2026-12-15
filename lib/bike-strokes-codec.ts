@@ -1,24 +1,35 @@
 /**
- * 線稿筆畫的二進位格式。出圖腳本產生、前端解碼都用這一份，所以不匯入任何東西，
+ * 線稿筆畫的二進位格式，與把筆畫還原成 3D 的計算。出圖腳本產生、前端解碼都用這一份，所以不匯入任何東西，
  * 讓 Node 可以直接執行（scripts/build-bike-strokes.mjs）。
  *
- * 一格 = 四段 varint 串流的長度，接著四段串流：
+ * 一格 = 六段 varint 串流的長度，接著六段串流：
  *   counts：筆畫數，接著每筆的點數
+ *   parts：每筆所屬的零件編號
  *   x、y：座標 ×2（0.5px）後的差值，zigzag
  *   r：半寬 ×8 後的差值，zigzag
- * 差值在每一筆開頭歸零。四種數字分開放，壓縮率比交錯放好約 15%。
+ *   z：離鏡頭的深度 ×8 後的差值，zigzag
+ * 差值在每一筆開頭歸零。各種數字分開放，壓縮率比交錯放好約 15%。
  *
  * 一包 = 格數，接著每格的 [索引, 位元組數]，再接各格內容。
+ *
+ * 姿勢表（poses.bin）= 每格一列 Float32：世界座標轉鏡頭座標的 3×4 矩陣、焦距（出圖像素）、每個零件的位移 xyz。
+ * 零件拆開時只有平移，所以筆畫減掉當格的位移後，換上任意時間點的位移與鏡頭就是那一刻的線稿。
  */
 
-export type Point = [x: number, y: number, r: number]
-export type Stroke = Point[]
+export type Point = [x: number, y: number, r: number, z: number]
+export type Stroke = { part: number; points: Point[] }
 
 const XY = 2
 const R = 8
+const Z = 8
+
+/** 零件數上限，shader 的陣列大小要寫死。 */
+export const MAX_PARTS = 32
+export const FOCAL = 12
+export const OFFSETS = 13
 
 /** Douglas–Peucker，粗細變化超過 0.3px 的點一律保留。 */
-export function simplify(points: Stroke, tol: number): Stroke {
+export function simplify(points: Point[], tol: number): Point[] {
   if (points.length < 3) return points
   const keep = new Uint8Array(points.length)
   keep[0] = keep[points.length - 1] = 1
@@ -89,47 +100,42 @@ class Reader {
 
 export function encodeFrame(strokes: Stroke[], tol = 0.25): Uint8Array {
   const counts = new Writer()
-  const xs = new Writer()
-  const ys = new Writer()
-  const rs = new Writer()
+  const parts = new Writer()
+  const scales = [XY, XY, R, Z]
+  const axes = scales.map(() => new Writer())
   counts.uint(strokes.length)
-  for (const raw of strokes) {
-    const s = simplify(raw, tol)
+  for (const { part, points } of strokes) {
+    const s = simplify(points, tol)
     counts.uint(s.length)
-    let px = 0
-    let py = 0
-    let pr = 0
-    for (const [x, y, r] of s) {
-      const X = Math.round(x * XY)
-      const Y = Math.round(y * XY)
-      const Rr = Math.round(r * R)
-      xs.int(X - px)
-      ys.int(Y - py)
-      rs.int(Rr - pr)
-      px = X
-      py = Y
-      pr = Rr
+    parts.uint(part)
+    const prev = [0, 0, 0, 0]
+    for (const p of s) {
+      scales.forEach((scale, k) => {
+        const v = Math.round(p[k] * scale)
+        axes[k].int(v - prev[k])
+        prev[k] = v
+      })
     }
   }
+  const streams = [counts, parts, ...axes]
   const head = new Writer()
-  for (const w of [counts, xs, ys, rs]) head.uint(w.bytes.length)
-  return Uint8Array.from([...head.bytes, ...counts.bytes, ...xs.bytes, ...ys.bytes, ...rs.bytes])
+  for (const w of streams) head.uint(w.bytes.length)
+  return Uint8Array.from([head, ...streams].flatMap((w) => w.bytes))
 }
 
-/** 解成 WebGL 用的線段：每段 [x0, y0, x1, y1, r0, r1]，單位是出圖像素。單點的筆畫變成一個圓點。 */
-export function decodeFrame(bytes: Uint8Array): Float32Array {
+/**
+ * 解成 WebGL 用的線段：每段 [起點 xyz, 終點 xyz, 兩端半寬, 零件編號]，單位是 Blender 的世界單位，
+ * 座標是零件還沒拆開時的位置。pose 是這一格的姿勢，size 是出圖尺寸。單點的筆畫變成一個圓點。
+ */
+export function decodeFrame(bytes: Uint8Array, pose: ArrayLike<number>, size: readonly number[]): Float32Array {
   const head = new Reader(bytes)
-  const lens = [head.uint(), head.uint(), head.uint(), head.uint()]
+  const lens = Array.from({ length: 6 }, () => head.uint())
   let at = head.at
-  const starts = lens.map((l) => {
-    const s = at
+  const [counts, parts, xs, ys, rs, zs] = lens.map((l) => {
+    const r = new Reader(bytes, at)
     at += l
-    return s
+    return r
   })
-  const counts = new Reader(bytes, starts[0])
-  const xs = new Reader(bytes, starts[1])
-  const ys = new Reader(bytes, starts[2])
-  const rs = new Reader(bytes, starts[3])
   const n = counts.uint()
   const sizes: number[] = []
   let segs = 0
@@ -138,30 +144,58 @@ export function decodeFrame(bytes: Uint8Array): Float32Array {
     sizes.push(c)
     segs += Math.max(1, c - 1)
   }
-  const out = new Float32Array(segs * 6)
+  const out = new Float32Array(segs * 9)
+  const focal = pose[FOCAL]
   let o = 0
   for (const c of sizes) {
+    const part = parts.uint()
+    const shift = OFFSETS + part * 3
     let X = 0
     let Y = 0
     let Rr = 0
+    let D = 0
     let lx = 0
     let ly = 0
+    let lz = 0
     let lr = 0
     for (let j = 0; j < c; j++) {
       X += xs.int()
       Y += ys.int()
       Rr += rs.int()
-      const x = X / XY
-      const y = Y / XY
-      const r = Rr / R
+      D += zs.int()
+      const depth = D / Z
+      // 鏡頭座標減掉平移後，乘上旋轉矩陣的轉置就回到世界座標
+      const cx = ((X / XY - size[0] / 2) * depth) / focal - pose[3]
+      const cy = ((size[1] / 2 - Y / XY) * depth) / focal - pose[7]
+      const cz = -depth - pose[11]
+      const x = pose[0] * cx + pose[4] * cy + pose[8] * cz - pose[shift]
+      const y = pose[1] * cx + pose[5] * cy + pose[9] * cz - pose[shift + 1]
+      const z = pose[2] * cx + pose[6] * cy + pose[10] * cz - pose[shift + 2]
+      const r = ((Rr / R) * depth) / focal
       if (j > 0 || c === 1) {
-        out.set(c === 1 ? [x, y, x, y, r, r] : [lx, ly, x, y, lr, r], o)
-        o += 6
+        out.set(c === 1 ? [x, y, z, x, y, z, r, r, part] : [lx, ly, lz, x, y, z, lr, r, part], o)
+        o += 9
       }
       lx = x
       ly = y
+      lz = z
       lr = r
     }
+  }
+  return out
+}
+
+/** 任意時間點（可以是小數格）的姿勢，用 Catmull-Rom 內插；整數格就是原本那一列。 */
+export function poseAt(poses: Float32Array, count: number, t: number): Float32Array {
+  const width = poses.length / count
+  const i = Math.min(count - 1, Math.max(0, Math.floor(t)))
+  const u = t - i
+  const row = (k: number) => Math.min(count - 1, Math.max(0, k)) * width
+  const [p, a, b, n] = [row(i - 1), row(i), row(i + 1), row(i + 2)]
+  const out = new Float32Array(width)
+  for (let k = 0; k < width; k++) {
+    const [w, x, y, z] = [poses[p + k], poses[a + k], poses[b + k], poses[n + k]]
+    out[k] = x + 0.5 * u * (y - w + u * (2 * w - 5 * x + 4 * y - z + u * (3 * (x - y) + z - w)))
   }
   return out
 }

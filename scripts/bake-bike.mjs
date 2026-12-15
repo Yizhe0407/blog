@@ -51,7 +51,7 @@ function run(cmd, args, label) {
 }
 
 async function renderJob(layout, outDir, extra) {
-  const args = ["-b", blend, "-t", String(THREADS[layout]), "--python", "scripts/render-bike-frames.py", "--"]
+  const args = ["-b", blend, "-t", String(THREADS[layout]), "--python-exit-code", "1", "--python", "scripts/render-bike-frames.py", "--"]
   const code = await run(blender, [...args, "--layout", layout, "--out", outDir, ...extra])
   if (code !== 0) throw new Error(`Blender 失敗：${layout} ${extra.join(" ")}`)
 }
@@ -78,8 +78,8 @@ async function main() {
   if (!existsSync(blend)) throw new Error(`找不到 .blend：${blend}`)
 
   const src = await mkdtemp(path.join(tmpdir(), "bike-src-"))
+  console.log(`${LOG} 出圖到 ${src}`)
   try {
-    console.log(`${LOG} 出圖到 ${src}`)
     const count = ["--count", String(opts.count)]
     await Promise.all(
       ["wide", "tall"].map(async (layout) => {
@@ -95,9 +95,11 @@ async function main() {
     if ((await run(...node("scripts/build-bike-strokes.mjs"), "筆畫")) !== 0) throw new Error("筆畫打包失敗")
     await upload(out)
     console.log(`${LOG} 已上傳 R2：${BUCKET}/hero/bike/`)
-  } finally {
-    await rm(src, { recursive: true, force: true })
+  } catch (err) {
+    console.error(`${LOG} 中途失敗，檔案留在 ${src}`)
+    throw err
   }
+  await rm(src, { recursive: true, force: true })
 }
 
 main().catch((err) => {

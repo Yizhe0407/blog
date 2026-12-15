@@ -3,7 +3,7 @@
  *
  *   node scripts/build-bike-strokes.mjs --in DIR --out DIR
  *
- * --in 底下要有 wide/ 與 tall/。每個版面輸出 sNN.bin：s00 是每 6 格一張的粗略包（先載，捲動馬上能動），
+ * --in 底下要有 wide/ 與 tall/。每個版面輸出 poses.bin（每格的鏡頭與零件位移）與 sNN.bin：s00 是每 6 格一張的粗略包（先載，捲動馬上能動），
  * 其餘是夾在兩張粗略格中間的補格包。檔案內容已經是 brotli，上傳時要設 Content-Encoding: br。
  * 整包一起壓比每格分開壓小約 18%，分成這幾包只多 6%。
  *
@@ -17,8 +17,8 @@ import { fileURLToPath } from "node:url"
 import zlib from "node:zlib"
 import sharp from "sharp"
 
-import { chunkKey } from "../lib/bike-files.ts"
-import { encodeFrame, packChunk } from "../lib/bike-strokes-codec.ts"
+import { POSES_KEY, chunkKey } from "../lib/bike-files.ts"
+import { MAX_PARTS, encodeFrame, packChunk } from "../lib/bike-strokes-codec.ts"
 import { writeHashed } from "./build-bike-sequence.mjs"
 
 const LOG = "[build-strokes]"
@@ -79,6 +79,11 @@ async function buildLayout(layout, opts) {
     files[chunkKey(k)] = await writeHashed(outDir, chunkKey(k), buf)
     bytes.push(buf.length)
   }
+  const poses = JSON.parse(await readFile(path.join(inDir, "poses.json"), "utf8"))
+  if (poses.length !== frames.length) throw new Error(`${layout} 的姿勢與筆畫格數不同`)
+  if (poses[0].offsets.length > MAX_PARTS * 3) throw new Error(`零件超過 ${MAX_PARTS} 個`)
+  const table = brotli(Buffer.from(Float32Array.from(poses.flatMap((p) => [...p.camera, p.focal, ...p.offsets])).buffer))
+  files[POSES_KEY] = await writeHashed(outDir, POSES_KEY, table)
   // 判定色要保持純色：最近鄰縮圖、不用調色盤
   const fill = await sharp(path.join(inDir, "idmap.png"))
     .resize({ width: Math.round(size[0] / 2), kernel: "nearest" })

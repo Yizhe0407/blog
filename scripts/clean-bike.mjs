@@ -21,7 +21,8 @@ function referencedFiles(sources) {
   const keys = new Set()
   for (const [text, re] of sources) {
     const m = re.exec(text)
-    if (!m) continue
+    // 讀不懂就停，否則目前的檔會被當成沒人用而刪掉
+    if (!m) throw new Error(`資料模組格式不符：${re}`)
     for (const [layout, data] of Object.entries(JSON.parse(m[1]))) {
       for (const name of Object.values(data.files ?? {})) keys.add(`${layout}/${name}`)
     }
