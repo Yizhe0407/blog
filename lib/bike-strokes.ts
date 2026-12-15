@@ -1,6 +1,19 @@
 import { FOCAL, MAX_PARTS, OFFSETS, unpackChunk } from "@/lib/bike-strokes-codec"
 import { HERO_BASE, POSES_KEY, chunkKey } from "@/lib/bike-files"
+import type { Stir } from "@/lib/bike-taps"
 import { STROKE_CHUNKS, STROKE_LAYOUTS } from "@/lib/bike-strokes.generated"
+
+/** 改畫完整線條的零件：線段（格式同 decodeFrame）、中心的世界座標與遮擋圖涵蓋的半徑。 */
+export type Spin = { key: SpinKey; segs: Float32Array; hub: [number, number, number]; reach: number }
+export type SpinKey = "front" | "rear" | "frontDisc" | "rearDisc" | "cassette" | "chain" | "crankRight" | "crankLeft"
+
+/**
+ * 會動又擋在前面的零件（煞車把、曲柄）：其他零件的線落在遮擋圖上就不畫。
+ * map 是某個角度的遮擋圖，center 是它的中心，從那個角度再繞 pivot（y、z）轉了 angle；
+ * segs 是它讓開後要補的線，parts 是疊在它上面不用遮的零件。
+ */
+export type Cover = { slot: number; map: Uint8Array; reach: number; center: [number, number, number]; pivot: [number, number]; angle: number; segs: Float32Array; parts: readonly number[] }
+const COVERS = 4
 
 const fileUrl = (layout: "wide" | "tall", key: string) => `${HERO_BASE}/${layout}/${(STROKE_LAYOUTS[layout].files as Record<string, string>)[key]}`
 
@@ -38,15 +51,29 @@ in float part;
 uniform vec4 camera[3];
 uniform float focal;
 uniform vec3 offsets[${MAX_PARTS}];
+// 每個零件繞左右軸轉多少：軸心 y、z、角度
+uniform vec3 turns[${MAX_PARTS}];
+uniform float tints[${MAX_PARTS}];
+// 1 = 疊在最上面，不會被 covers 擋住
+uniform float above[${MAX_PARTS}];
 uniform vec2 frame;
 uniform vec4 view;
 uniform vec2 size;
 out vec2 vPos;
 flat out vec4 vSeg;
 flat out vec2 vRad;
+flat out float vTint;
+flat out float vAbove;
+vec3 turned(vec3 p) {
+  vec3 t = turns[int(part + 0.5)];
+  vec2 q = p.yz - t.xy;
+  float c = cos(t.z);
+  float s = sin(t.z);
+  return vec3(p.x, t.xy + vec2(c * q.x - s * q.y, s * q.x + c * q.y));
+}
 // 回傳出圖座標，z 是這個深度下一個世界單位等於幾個出圖像素
 vec3 project(vec3 p) {
-  vec4 q = vec4(p + offsets[int(part + 0.5)], 1.0);
+  vec4 q = vec4(turned(p) + offsets[int(part + 0.5)], 1.0);
   float s = -focal / dot(camera[2], q);
   return vec3(frame.x * 0.5 + dot(camera[0], q) * s, frame.y * 0.5 - dot(camera[1], q) * s, s);
 }
@@ -65,6 +92,8 @@ void main() {
   vPos = p;
   vSeg = vec4(a, b);
   vRad = r;
+  vTint = tints[int(part + 0.5)];
+  vAbove = above[int(part + 0.5)];
   gl_Position = vec4(p / size * 2.0 - 1.0, 0.0, 1.0);
   gl_Position.y = -gl_Position.y;
 }`
@@ -81,9 +110,22 @@ uniform vec4 view;
 uniform vec2 frame;
 uniform vec3 key;
 uniform bool lit;
+// 畫輻條、碟盤、飛輪與鏈條時：零件中心、遮擋圖與它涵蓋的半徑（0 = 畫的是線稿）
+uniform vec3 hub;
+uniform float reach;
+uniform sampler2D hidden;
+// 會動又擋在前面的零件：遮擋圖、中心、軸心 y z 與角度、遮擋圖涵蓋的半徑（0 = 沒有）
+${Array.from({ length: COVERS }, (_, i) => `uniform sampler2D cover${i};`).join("\n")}
+uniform vec3 centers[${COVERS}];
+uniform vec3 pivots[${COVERS}];
+uniform float reaches[${COVERS}];
+uniform vec4 camera[3];
+uniform float focal;
 in vec2 vPos;
 flat in vec4 vSeg;
 flat in vec2 vRad;
+flat in float vTint;
+flat in float vAbove;
 out vec4 color;
 float hit(vec2 s) {
   vec4 c = texture(fill, s / frame);
@@ -103,13 +145,38 @@ float thin(vec2 s) {
   }
   return on * t;
 }
+// 從鏡頭穿過這個像素的視線，打在左右位置 x 的平面上的哪裡（y、z）
+vec2 onPlane(float x) {
+  vec2 s = view.xy + vPos / view.z - frame * 0.5;
+  vec4 a = focal * camera[0] + s.x * camera[2];
+  vec4 b = focal * camera[1] - s.y * camera[2];
+  vec2 k = -vec2(a.x * x + a.w, b.x * x + b.w);
+  return vec2(k.x * b.z - a.z * k.y, a.y * k.y - k.x * b.y) / (a.y * b.z - a.z * b.y);
+}
+float clearOf(sampler2D map, vec2 p, float size) {
+  return 1.0 - smoothstep(0.3, 0.7, texture(map, p / size * 0.5 + 0.5).r);
+}
+// 遮擋圖是轉之前的樣子，所以把點轉回去再查
+float clearOfCover(sampler2D map, int i) {
+  if (reaches[i] == 0.0) return 1.0;
+  vec3 pivot = pivots[i];
+  vec2 q = onPlane(centers[i].x) - pivot.xy;
+  float c = cos(pivot.z);
+  float s = sin(pivot.z);
+  return clearOf(map, pivot.xy + vec2(c * q.x + s * q.y, c * q.y - s * q.x) - centers[i].yz, reaches[i]);
+}
+float shown() {
+  float seen = reach > 0.0 ? clearOf(hidden, onPlane(hub.x) - hub.yz, reach) : 1.0;
+  if (vAbove > 0.5) return seen;
+  return seen${Array.from({ length: COVERS }, (_, i) => ` * clearOfCover(cover${i}, ${i})`).join("")};
+}
 void main() {
   vec2 pa = vPos - vSeg.xy;
   vec2 ba = vSeg.zw - vSeg.xy;
   float h = clamp(dot(pa, ba) / max(dot(ba, ba), 1e-6), 0.0, 1.0);
   float d = length(pa - ba * h) - mix(vRad.x, vRad.y, h);
-  vec3 c = lit ? mix(ink, red, step(0.5, thin(view.xy + vPos / view.z))) : ink;
-  color = vec4(c, 1.0) * clamp(0.5 - d, 0.0, 1.0);
+  vec3 c = lit ? mix(ink, red, step(0.5, thin(view.xy + vPos / view.z))) : mix(ink, red, vTint);
+  color = vec4(c, 1.0) * clamp(0.5 - d, 0.0, 1.0) * shown();
 }`
 
 const FILL_VERT = `#version 300 es
@@ -178,27 +245,56 @@ export function createStrokeCanvas(canvas: HTMLCanvasElement, paper: string, ink
   const prog = link(VERT, FRAG)
   gl.useProgram(prog)
 
-  const vao = gl.createVertexArray()
-  gl.bindVertexArray(vao)
   const corners = gl.createBuffer()
   gl.bindBuffer(gl.ARRAY_BUFFER, corners)
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW)
-  const lc = gl.getAttribLocation(prog, "corner")
-  gl.enableVertexAttribArray(lc)
-  gl.vertexAttribPointer(lc, 2, gl.FLOAT, false, 0, 0)
-  const segs = gl.createBuffer()
-  gl.bindBuffer(gl.ARRAY_BUFFER, segs)
-  for (const [name, size, at] of [["from", 3, 0], ["to", 3, 12], ["rad", 2, 24], ["part", 1, 32]] as const) {
-    const loc = gl.getAttribLocation(prog, name)
-    gl.enableVertexAttribArray(loc)
-    gl.vertexAttribPointer(loc, size, gl.FLOAT, false, 36, at)
-    gl.vertexAttribDivisor(loc, 1)
+  const segments = () => {
+    const vao = gl.createVertexArray()
+    gl.bindVertexArray(vao)
+    gl.bindBuffer(gl.ARRAY_BUFFER, corners)
+    const lc = gl.getAttribLocation(prog, "corner")
+    gl.enableVertexAttribArray(lc)
+    gl.vertexAttribPointer(lc, 2, gl.FLOAT, false, 0, 0)
+    const buffer = gl.createBuffer()
+    gl.bindBuffer(gl.ARRAY_BUFFER, buffer)
+    for (const [name, size, at] of [["from", 3, 0], ["to", 3, 12], ["rad", 2, 24], ["part", 1, 32]] as const) {
+      const loc = gl.getAttribLocation(prog, name)
+      gl.enableVertexAttribArray(loc)
+      gl.vertexAttribPointer(loc, size, gl.FLOAT, false, 36, at)
+      gl.vertexAttribDivisor(loc, 1)
+    }
+    return { vao, buffer }
+  }
+  const lines = segments()
+  const spokes = segments()
+  const masks: WebGLTexture[] = []
+  const hiddenTex: Partial<Record<Spin["key"], WebGLTexture>> = {}
+  const coverTex: WebGLTexture[] = []
+  const newMask = () => {
+    const tex = gl.createTexture()
+    masks.push(tex)
+    return tex
+  }
+  // 遮擋圖一格一個位元組，255 是被擋住；貼在第 unit 個貼圖單元
+  const paste = (unit: number, tex: WebGLTexture, map: Uint8Array) => {
+    const size = Math.sqrt(map.length)
+    gl.activeTexture(gl.TEXTURE0 + unit)
+    gl.bindTexture(gl.TEXTURE_2D, tex)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1)
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, size, size, 0, gl.RED, gl.UNSIGNED_BYTE, map)
+    gl.activeTexture(gl.TEXTURE0)
   }
   let uploaded: Float32Array | null = null
 
   const uCamera = gl.getUniformLocation(prog, "camera")
   const uFocal = gl.getUniformLocation(prog, "focal")
   const uOffsets = gl.getUniformLocation(prog, "offsets")
+  const uTurns = gl.getUniformLocation(prog, "turns")
+  const uTints = gl.getUniformLocation(prog, "tints")
 
   const uView = gl.getUniformLocation(prog, "view")
   const uSize = gl.getUniformLocation(prog, "size")
@@ -207,6 +303,16 @@ export function createStrokeCanvas(canvas: HTMLCanvasElement, paper: string, ink
   const uLit = gl.getUniformLocation(prog, "lit")
   gl.uniform3fv(gl.getUniformLocation(prog, "ink"), hex(ink))
   gl.uniform3fv(gl.getUniformLocation(prog, "red"), hex(red))
+  gl.uniform1i(gl.getUniformLocation(prog, "hidden"), 1)
+  const uHub = gl.getUniformLocation(prog, "hub")
+  const uReach = gl.getUniformLocation(prog, "reach")
+  for (let i = 0; i < COVERS; i++) gl.uniform1i(gl.getUniformLocation(prog, `cover${i}`), 2 + i)
+  const uAbove = gl.getUniformLocation(prog, "above")
+  const uCenters = gl.getUniformLocation(prog, "centers")
+  const uPivots = gl.getUniformLocation(prog, "pivots")
+  const uReaches = gl.getUniformLocation(prog, "reaches")
+  // 每個位置目前貼的遮擋圖，角度換了才重貼
+  const pasted: (Uint8Array | undefined)[] = []
   const bg = hex(paper)
   gl.enable(gl.BLEND)
   gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
@@ -222,8 +328,21 @@ export function createStrokeCanvas(canvas: HTMLCanvasElement, paper: string, ink
       gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false)
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img)
     },
-    /** data：筆畫（decodeFrame），pose：要畫的那一刻的姿勢（poseAt），lit：要塗紅的熱區在判定圖上的顏色（0–255），frame：出圖尺寸。 */
-    draw(data: Float32Array, pose: Float32Array, view: [x: number, y: number, scale: number], frame: readonly number[], lit?: readonly number[] | null) {
+    /** 零件平面上被其他零件擋住的地方（bike-ride.ts 的 hiddenMaps）。 */
+    setHidden(key: Spin["key"], map: Uint8Array) {
+      paste(1, (hiddenTex[key] ??= newMask()), map)
+    },
+    /** data：筆畫（decodeFrame），pose：要畫的那一刻的姿勢（poseAt），lit：要塗紅的熱區在判定圖上的顏色（0–255），frame：出圖尺寸，stir：點零件時的轉動與上色（bike-taps.ts），spins：改畫完整線條的零件，covers：會動又擋在前面的零件。 */
+    draw(
+      data: Float32Array,
+      pose: Float32Array,
+      view: [x: number, y: number, scale: number],
+      frame: readonly number[],
+      lit: readonly number[] | null,
+      stir: Stir,
+      spins: readonly Spin[],
+      covers: readonly Cover[],
+    ) {
       gl.viewport(0, 0, canvas.width, canvas.height)
       gl.clearColor(bg[0], bg[1], bg[2], 1)
       gl.clear(gl.COLOR_BUFFER_BIT)
@@ -238,7 +357,6 @@ export function createStrokeCanvas(canvas: HTMLCanvasElement, paper: string, ink
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
       }
       gl.useProgram(prog)
-      gl.bindVertexArray(vao)
       gl.uniform4f(uView, view[0], view[1], view[2], 0)
       gl.uniform2f(uSize, canvas.width, canvas.height)
       gl.uniform1i(uLit, lit && fillTex ? 1 : 0)
@@ -246,10 +364,47 @@ export function createStrokeCanvas(canvas: HTMLCanvasElement, paper: string, ink
       gl.uniform4fv(uCamera, pose.subarray(0, FOCAL))
       gl.uniform1f(uFocal, pose[FOCAL])
       gl.uniform3fv(uOffsets, pose.subarray(OFFSETS))
+      gl.uniform3fv(uTurns, stir.turns)
+      gl.uniform1fv(uTints, stir.tints)
       if (lit && fillTex) {
         gl.uniform3f(uKey, lit[0] / 255, lit[1] / 255, lit[2] / 255)
       }
-      gl.bindBuffer(gl.ARRAY_BUFFER, segs)
+      const above = new Float32Array(MAX_PARTS)
+      const centers = new Float32Array(COVERS * 3)
+      const pivots = new Float32Array(COVERS * 3)
+      const reaches = new Float32Array(COVERS)
+      for (const { slot, map, reach, center, pivot, angle, parts } of covers) {
+        for (const p of parts) above[p] = 1
+        centers.set(center, slot * 3)
+        pivots.set([...pivot, angle], slot * 3)
+        reaches[slot] = reach
+        if (pasted[slot] !== map) paste(2 + slot, (coverTex[slot] ??= newMask()), map)
+        pasted[slot] = map
+      }
+      gl.uniform1fv(uAbove, above)
+      gl.uniform3fv(uCenters, centers)
+      gl.uniform3fv(uPivots, pivots)
+      gl.uniform1fv(uReaches, reaches)
+      // 輻條先畫，前叉與鏈條的線才會疊在上面
+      gl.bindVertexArray(spokes.vao)
+      gl.bindBuffer(gl.ARRAY_BUFFER, spokes.buffer)
+      gl.activeTexture(gl.TEXTURE1)
+      for (const spin of spins) {
+        gl.bindTexture(gl.TEXTURE_2D, hiddenTex[spin.key] ?? null)
+        gl.uniform3fv(uHub, spin.hub)
+        gl.uniform1f(uReach, spin.reach)
+        gl.bufferData(gl.ARRAY_BUFFER, spin.segs, gl.DYNAMIC_DRAW)
+        gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, spin.segs.length / 9)
+      }
+      gl.activeTexture(gl.TEXTURE0)
+      gl.uniform1f(uReach, 0)
+      for (const { segs } of covers) {
+        if (!segs.length) continue
+        gl.bufferData(gl.ARRAY_BUFFER, segs, gl.DYNAMIC_DRAW)
+        gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, segs.length / 9)
+      }
+      gl.bindVertexArray(lines.vao)
+      gl.bindBuffer(gl.ARRAY_BUFFER, lines.buffer)
       if (data !== uploaded) {
         gl.bufferData(gl.ARRAY_BUFFER, data, gl.DYNAMIC_DRAW)
         uploaded = data
@@ -263,8 +418,11 @@ export function createStrokeCanvas(canvas: HTMLCanvasElement, paper: string, ink
       gl.deleteVertexArray(fillVao)
       gl.deleteProgram(fillProg)
       if (fillTex) gl.deleteTexture(fillTex)
-      gl.deleteBuffer(segs)
-      gl.deleteVertexArray(vao)
+      for (const { vao, buffer } of [lines, spokes]) {
+        gl.deleteBuffer(buffer)
+        gl.deleteVertexArray(vao)
+      }
+      for (const tex of masks) gl.deleteTexture(tex)
       gl.deleteProgram(prog)
     },
   }

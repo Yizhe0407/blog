@@ -70,11 +70,9 @@ a:hover > .comic-lift {
     font-weight: 800;
     letter-spacing: -0.02em;
     color: var(--surface);
-    text-shadow:
-      -0.03em -0.03em 0 var(--ink), 0.03em -0.03em 0 var(--ink),
-      -0.03em 0.03em 0 var(--ink), 0.03em 0.03em 0 var(--ink),
-      0 0.04em 0 var(--ink), 0.04em 0 0 var(--ink),
-      -0.04em 0 0 var(--ink), 0 -0.04em 0 var(--ink);
+    -webkit-text-stroke: 0.08em var(--ink);
+    paint-order: stroke fill;
+    stroke-linejoin: round;
   }
 }
 
@@ -290,11 +288,9 @@ a:hover > .comic-lift {
   white-space: nowrap;
   color: var(--background);
   /* 外框跟著字級縮放，手機上字小時筆畫間的空隙才不會被填滿 */
-  text-shadow:
-    -0.055em -0.055em 0 var(--ink), 0.055em -0.055em 0 var(--ink),
-    -0.055em 0.055em 0 var(--ink), 0.055em 0.055em 0 var(--ink),
-    0 0.075em 0 var(--ink), 0.075em 0 0 var(--ink),
-    -0.075em 0 0 var(--ink), 0 -0.075em 0 var(--ink);
+  -webkit-text-stroke: 0.15em var(--ink);
+  paint-order: stroke fill;
+  stroke-linejoin: round;
   /* 外圈再一層底色，疊在線稿上時才不會跟同色的線條混在一起 */
   filter:
     drop-shadow(0.09em 0 0 var(--background)) drop-shadow(-0.09em 0 0 var(--background))
@@ -312,6 +308,83 @@ a:hover > .comic-lift {
   25% { opacity: 1; transform: translate(-50%, -50%) rotate(var(--r)) scale(1.08); }
   70% { opacity: 1; transform: translate(-50%, -50%) rotate(var(--r)) scale(1); }
   100% { opacity: 0; transform: translate(-50%, -62%) rotate(var(--r)) scale(1); }
+}
+
+/* 點零件：整組淡出時移除；字分拍跳出來，動法跟著零件 */
+.bike-tap {
+  position: absolute;
+  inset: 0;
+  animation: bike-tap 1050ms linear forwards;
+}
+
+.bike-tap-cue {
+  /* 一個字約 1em 寬，靠邊時整串往內讓 */
+  --half: calc(var(--len) * 0.5em + 8px);
+  left: clamp(var(--half), var(--x), calc(100% - var(--half)));
+  opacity: 1;
+  transform: translate(-50%, -50%) rotate(var(--r));
+}
+
+.bike-tap-cue > span {
+  display: inline-block;
+  animation: bike-pop 340ms cubic-bezier(0.2, 1.4, 0.4, 1) backwards;
+}
+
+.bike-tap-cue[data-part="bar"] > span { animation-name: bike-ring; animation-duration: 520ms; }
+.bike-tap-cue[data-part="bottles"] > span { animation-name: bike-slosh; animation-duration: 620ms; }
+.bike-tap-cue:is([data-part="front"], [data-part="rear"]) > span {
+  animation-name: bike-whirl;
+  animation-duration: 420ms;
+  animation-timing-function: cubic-bezier(0.1, 0.8, 0.3, 1);
+}
+
+@keyframes bike-tap {
+  0%, 78% { opacity: 1; translate: 0 0; }
+  100% { opacity: 0; translate: 0 -8px; }
+}
+
+@keyframes bike-pop {
+  0% { opacity: 0; transform: scale(0.4); }
+  55% { opacity: 1; transform: scale(1.12); }
+}
+
+@keyframes bike-ring {
+  0% { opacity: 0; transform: scale(0.5); }
+  18% { opacity: 1; transform: scale(1.1) rotate(9deg); }
+  38% { transform: rotate(-8deg); }
+  58% { transform: rotate(5deg); }
+  78% { transform: rotate(-3deg); }
+}
+
+@keyframes bike-slosh {
+  0% { opacity: 0; transform: translateY(0.4em) scale(0.6); }
+  25% { opacity: 1; transform: translateY(-0.22em); }
+  50% { transform: translateY(0.14em); }
+  75% { transform: translateY(-0.07em); }
+}
+
+@keyframes bike-whirl {
+  0% { opacity: 0; transform: translateX(-0.7em) skewX(24deg); }
+  60% { opacity: 1; transform: translateX(0.08em) skewX(-6deg); }
+}
+
+.bike-burst {
+  position: absolute;
+  width: 96px;
+  height: 96px;
+  margin: -48px 0 0 -48px;
+  stroke: var(--red);
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-dasharray: 1 2;
+  opacity: 0;
+  animation: bike-burst 420ms ease-out;
+}
+
+@keyframes bike-burst {
+  0% { opacity: 1; stroke-dashoffset: 1; }
+  50% { opacity: 1; stroke-dashoffset: 0; }
+  100% { opacity: 0; stroke-dashoffset: -1; }
 }
 
 .bike-leader {
@@ -524,4 +597,33 @@ svg[data-on] .bike-leader[data-active] { stroke: var(--red); stroke-width: 2px; 
 @media (prefers-reduced-motion: reduce) {
   .bike-cue-play { animation: none; }
   .bike-sheet { transition: none; }
+}
+
+/* ── 404 的輪胎與打氣筒 ─────────────────────────────────────────── */
+
+.flat-tyre svg {
+  /* 大標的描邊順序會繼承下來，填色會蓋掉半條線 */
+  paint-order: normal;
+  fill: none;
+  stroke: var(--ink);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.flat-tyre:focus-visible { outline: 3px solid var(--red); outline-offset: 8px; }
+
+.flat-tyre-grip { fill: var(--red); }
+@media (hover: hover) {
+  .flat-tyre:hover .flat-tyre-grip { fill: var(--ink); }
+}
+
+.flat-tyre { -webkit-tap-highlight-color: transparent; }
+
+.flat-tyre-needle {
+  transform: rotate(var(--turn));
+  transform-origin: 56px 138px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .flat-tyre-needle { transition: transform 260ms cubic-bezier(0.2, 1.5, 0.4, 1); }
+  .flat-tyre[data-leaking] .flat-tyre-needle { transition: transform 1500ms ease-out; }
 }

@@ -26,6 +26,9 @@ import {
 } from "@/lib/bike-sequence"
 import { FRAME_COUNT, ID_COLORS, LAYOUTS } from "@/lib/bike-sequence.generated"
 import { type Placement, type Rect, type Stage, cellMap, layoutLabels, placePanel } from "@/lib/bike-labels"
+import { type Crank, crankOf, loadCrank } from "@/lib/bike-crank"
+import { type Gears, coversOf, emptyRide, gearsOf, hiddenMaps, isMoving, poseRide, rollRide, splitMoving, tapRide } from "@/lib/bike-ride"
+import { BEAT_MS, TAPS, TAP_MS, type TapKey, emptyStir, stirPart, tapAt } from "@/lib/bike-taps"
 import { CHUNK_COUNT, createStrokeCanvas, fetchChunk, fetchPoses, fillUrl, frameCache } from "@/lib/bike-strokes"
 import { decodeFrame, poseAt } from "@/lib/bike-strokes-codec"
 
@@ -50,6 +53,12 @@ const PORTRAIT = "(max-aspect-ratio: 1/1)"
 const LAST = FRAME_COUNT - 1
 // 點在空白處時，離零件多近（CSS px）還算點到
 const HIT_RADIUS = 12
+// 組好的車離線條多近算點到；輻條之間、坐墊裡面這種空隙要點得到
+const TAP_RADIUS = 20
+// 擬聲字離點擊處多遠
+const TAP_TEXT_GAP = 64
+// 捲不到幾格時零件還看不出移動，仍算組好
+const ASSEMBLED_UNTIL = 3
 
 const cropWidth = (layout: Layout) => LAYOUTS[layout].crop[2] - LAYOUTS[layout].crop[0]
 const SIZES = {
@@ -70,6 +79,16 @@ const CROP_VARS = Object.fromEntries(
     ]
   }),
 ) as CSSProperties
+
+/** 導覽列沒滑走時在畫面上的位置；往下捲會滑走，所以不能量當下的位置。 */
+function navRect(): Rect | null {
+  const header = document.querySelector("header")
+  const nav = header?.querySelector("nav")
+  if (!header || !nav) return null
+  const x = header.offsetLeft + nav.offsetLeft
+  const y = header.offsetTop + nav.offsetTop
+  return [x, y, x + nav.offsetWidth, y + nav.offsetHeight]
+}
 
 const REDUCED = "(prefers-reduced-motion: reduce)"
 
@@ -98,7 +117,7 @@ export function BikeHero({ scrollHeight = "320vh", className, children, spots }:
   const sectionRef = useRef<HTMLElement>(null)
   const stageRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
-  const vectorRef = useRef<{ setFill: (img: HTMLImageElement) => void; redraw: (lit: HotspotKey | null) => void } | null>(null)
+  const vectorRef = useRef<{ setFill: (img: HTMLImageElement) => void; redraw: (lit: HotspotKey | null) => void; stir: (key: TapKey) => readonly string[]; partAt: (x: number, y: number, reach: number) => TapKey | null } | null>(null)
   const posterRef = useRef<HTMLImageElement>(null)
   const fadeRef = useRef<HTMLDivElement>(null)
   const cueRefs = useRef<(HTMLSpanElement | null)[]>([])
@@ -109,6 +128,7 @@ export function BikeHero({ scrollHeight = "320vh", className, children, spots }:
   const sheetRef = useRef<HTMLDivElement>(null)
   const stageMap = useRef<Stage | null>(null)
   const via = useRef("")
+  const assembled = useRef(false)
 
   const layout = useSyncExternalStore<Layout | null>(subscribe, layoutNow, () => null)
   const prefersStill = useSyncExternalStore(subscribe, stillNow, () => false)
@@ -128,6 +148,10 @@ export function BikeHero({ scrollHeight = "320vh", className, children, spots }:
   const [frame, setFrame] = useState<{ layout: Layout; width: number; avif: boolean; vector: boolean } | null>(null)
   const [mapReady, setMapReady] = useState(false)
   const [placed, setPlaced] = useState<{ w: number; h: number; at: Partial<Record<HotspotKey, Placement>> } | null>(null)
+  // 連點時前一個字還沒消失，所以同時可以有好幾個
+  const [taps, setTaps] = useState<{ id: number; key: TapKey; text: readonly string[]; x: number; y: number; textY: number }[]>([])
+  const tapId = useRef(0)
+  const [overPart, setOverPart] = useState(false)
   const [panelAt, setPanelAt] = useState({ up: false, dx: 0 })
 
   // 捲動時用 WebGL 畫筆畫；不動或沒有 WebGL2 時只放一張拆好的圖
@@ -150,6 +174,8 @@ export function BikeHero({ scrollHeight = "320vh", className, children, spots }:
     let shown = -1
     let drawn = -1
     let poses: Float32Array | null = null
+    // 會動的零件的完整線條，載好才能點
+    let moving: { gears: Gears; crank: Crank } | null = null
     let current = 0
     let target = current
     let raf = 0
@@ -159,6 +185,10 @@ export function BikeHero({ scrollHeight = "320vh", className, children, spots }:
     const abort = new AbortController()
 
     let lit: HotspotKey | null = null
+    let stirs: { key: TapKey; start: number }[] = []
+    let stirTick = 0
+    let stirLast = 0
+    const ride = emptyRide()
     setFrame({ layout, width, avif, vector: !!strokes })
     const size = [data.width, data.height]
     const cache = frameCache((i, bytes) => decodeFrame(bytes, poseAt(poses!, FRAME_COUNT, i), size))
@@ -188,8 +218,23 @@ export function BikeHero({ scrollHeight = "320vh", className, children, spots }:
       if (!segs || !canvas || strokes!.lost()) return
       const fw = data.width * (data.crop[2] - data.crop[0])
       const view: [number, number, number] = [data.crop[0] * data.width, data.crop[1] * data.height, canvas.width / fw]
-      strokes!.draw(segs, poseAt(poses!, FRAME_COUNT, current), view, size, lit ? ID_COLORS[lit] : null)
+      const pose = poseAt(poses!, FRAME_COUNT, current)
+      const stir = emptyStir()
+      const now = performance.now()
+      for (const s of stirs) stirPart(s.key, now - s.start, pose, stir)
+      if (moving) poseRide(ride, pose, stir, moving.crank)
+      const { still: lines, spins } = moving ? splitMoving(layout, ride, segs, pose, moving.gears, moving.crank) : { still: segs, spins: [] }
+      strokes!.draw(lines, pose, view, size, lit ? ID_COLORS[lit] : null, stir, spins, moving ? coversOf(layout, ride, pose, moving.crank) : [])
       canvas.style.visibility = "visible"
+    }
+    const stirStep = () => {
+      const now = performance.now()
+      stirs = stirs.filter((s) => now - s.start < TAP_MS)
+      rollRide(ride, stirLast ? Math.min(50, now - stirLast) : 16, assembled.current)
+      stirLast = now
+      drawStrokes()
+      stirTick = stirs.length || isMoving(ride, assembled.current) ? requestAnimationFrame(stirStep) : 0
+      if (!stirTick) stirLast = 0
     }
     if (strokes) {
       vectorRef.current = {
@@ -200,6 +245,16 @@ export function BikeHero({ scrollHeight = "320vh", className, children, spots }:
         redraw: (key) => {
           lit = key
           drawStrokes()
+        },
+        stir: (key) => {
+          const text = tapRide(ride, key)
+          stirs.push({ key, start: performance.now() })
+          if (!stirTick) stirTick = requestAnimationFrame(stirStep)
+          return text
+        },
+        partAt: (x, y, reach) => {
+          const segs = poses && shown >= 0 ? cache.get(shown) : null
+          return segs && moving && tapAt(segs, poseAt(poses!, FRAME_COUNT, current), size, x * data.width, y * data.height, reach * data.width)
         },
       }
     }
@@ -243,6 +298,9 @@ export function BikeHero({ scrollHeight = "320vh", className, children, spots }:
       current = approach(current, target, last ? Math.min(50, now - last) : 16)
       last = now
       stage.style.setProperty("--explode", String(current / LAST))
+      assembled.current = current < ASSEMBLED_UNTIL
+      if (!assembled.current) setOverPart(false)
+      if (!stirTick && isMoving(ride, assembled.current)) stirTick = requestAnimationFrame(stirStep)
       playCues(prev, current)
       show()
       // 車子還沒畫出來就不算拆完，標籤才不會浮在組好的車上
@@ -290,6 +348,16 @@ export function BikeHero({ scrollHeight = "320vh", className, children, spots }:
           if (cancelled) return
           poses = table
           addFrames(frames)
+          // 載不到只是不能點，車子照樣能看
+          loadCrank(layout).then(
+            (d) => {
+              if (cancelled) return
+              const first = poseAt(table, FRAME_COUNT, 0)
+              moving = { gears: gearsOf(layout, first, size), crank: crankOf(d, first, size) }
+              for (const [key, map] of hiddenMaps(layout, moving.crank)) strokes.setHidden(key, map)
+            },
+            () => {},
+          )
           // 少了幾包也能用最近的一格重投影，不必整個放棄
           for (let k = 1; k < CHUNK_COUNT; k++) loadChunk(k).catch(() => {})
         },
@@ -314,9 +382,11 @@ export function BikeHero({ scrollHeight = "320vh", className, children, spots }:
       if (canvas) canvas.style.visibility = "hidden"
       cancelAnimationFrame(raf)
       cancelAnimationFrame(tick)
+      cancelAnimationFrame(stirTick)
       window.removeEventListener("scroll", onScroll)
       window.removeEventListener("resize", onResize)
       stage.style.removeProperty("--explode")
+      assembled.current = false
     }
   }, [layout, still, glRound])
 
@@ -370,13 +440,9 @@ export function BikeHero({ scrollHeight = "320vh", className, children, spots }:
         r.height,
       )
       // 導覽列與頁面上的文案也不能蓋；導覽列往下捲會滑走，用它沒位移時的位置
-      const header = document.querySelector("header")
-      const nav = header?.querySelector("nav")
-      const navBox = header && nav
-        ? [header.offsetLeft + nav.offsetLeft, header.offsetTop + nav.offsetTop, nav.offsetWidth, nav.offsetHeight]
-        : null
+      const nav = navRect()
       const avoid: Rect[] = [
-        ...(navBox ? [[navBox[0], navBox[1], navBox[0] + navBox[2], navBox[1] + navBox[3]] as const] : []),
+        ...(nav ? [nav] : []),
         // 拆完時文案已經淡出，只有不播動畫時才看得到
         ...Array.from(fadeRef.current?.children ?? [])
           .filter((el) => getComputedStyle(el).opacity !== "0")
@@ -512,6 +578,20 @@ export function BikeHero({ scrollHeight = "320vh", className, children, spots }:
     return k
   }
 
+  const tapHit = (e: ReactPointerEvent<HTMLDivElement>) => {
+    const stage = stageRef.current
+    if (!stage || !assembled.current) return null
+    const r = stage.getBoundingClientRect()
+    const x = (e.clientX - r.left) / r.width
+    const y = (e.clientY - r.top) / r.height
+    const key = vectorRef.current?.partAt(x, y, TAP_RADIUS / r.width)
+    if (!key) return null
+    // 字放在點擊處上方，會碰到導覽列就改放下方
+    const nav = navRect()
+    const up = !nav || e.clientY - TAP_TEXT_GAP * 1.5 > nav[3]
+    return { key, x, y, textY: y + ((up ? -1 : 1) * TAP_TEXT_GAP) / r.height }
+  }
+
   const showParts = () => {
     setDone(true)
     setOpened(true)
@@ -532,6 +612,7 @@ export function BikeHero({ scrollHeight = "320vh", className, children, spots }:
   }
 
   const onMove = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (e.pointerType === "mouse") setOverPart(!!tapHit(e))
     if (!done || e.pointerType !== "mouse" || pinned) return
     if ((e.target as Element).closest(".bike-label")) return keep()
     const k = hit(e)
@@ -541,6 +622,13 @@ export function BikeHero({ scrollHeight = "320vh", className, children, spots }:
   }
 
   const onClick = (e: ReactPointerEvent<HTMLDivElement>) => {
+    const tap = e.button === 0 ? tapHit(e) : null
+    if (tap && vectorRef.current) {
+      const id = ++tapId.current
+      const text = vectorRef.current.stir(tap.key)
+      setTaps((list) => [...list.slice(-3), { ...tap, text, id }])
+      return
+    }
     // 標籤與說明框自己處理點擊；否則說明框底下是背景時會先被關掉，裡面的連結點不到
     if (!done || e.button !== 0 || (e.target as Element).closest(".bike-label")) return
     const k = hit(e)
@@ -561,7 +649,7 @@ export function BikeHero({ scrollHeight = "320vh", className, children, spots }:
       ref={sectionRef}
       data-still={still || undefined}
       style={{ ...CROP_VARS, height: still ? undefined : scrollHeight }}
-      className={`bike-hero relative ${className ?? ""}`}
+      className={`bike-hero relative select-none ${className ?? ""}`}
     >
       {/* 直式版面上下是文案，車子在中間那一列置中，舞台超出的部分壓在文案底下 */}
       <div className="bike-frame sticky top-0 h-screen h-[100svh] overflow-hidden portrait:grid portrait:grid-rows-[auto_minmax(0,1fr)_auto]">
@@ -571,9 +659,13 @@ export function BikeHero({ scrollHeight = "320vh", className, children, spots }:
             className="bike-stage relative"
             onPointerMove={onMove}
             // 手指放開時也會送 pointerleave，只有滑鼠移開才算離開
-            onPointerLeave={(e) => e.pointerType === "mouse" && !pinned && release()}
+            onPointerLeave={(e) => {
+              if (e.pointerType !== "mouse") return
+              setOverPart(false)
+              if (!pinned) release()
+            }}
             onPointerUp={onClick}
-            style={{ cursor: done && active ? "pointer" : undefined }}
+            style={{ cursor: overPart || (done && active) ? "pointer" : undefined }}
           >
             <div className="bike-crop">
               <picture>
@@ -639,6 +731,32 @@ export function BikeHero({ scrollHeight = "320vh", className, children, spots }:
                     >
                       {c.text}
                     </span>
+                  ))}
+                  {taps.map(({ id, key, text, x, y, textY }) => (
+                    <div
+                      key={id}
+                      className="bike-tap"
+                      onAnimationEnd={(e) => {
+                        if (e.target === e.currentTarget) setTaps((list) => list.filter((t) => t.id !== id))
+                      }}
+                    >
+                      <svg className="bike-burst" viewBox="-50 -50 100 100" style={{ left: `${x * 100}%`, top: `${y * 100}%` }}>
+                        {Array.from({ length: 8 }, (_, i) => (
+                          <path key={i} d={i % 2 ? "M0 -22V-34" : "M0 -24V-44"} pathLength={1} transform={`rotate(${i * 45 + 22.5})`} />
+                        ))}
+                      </svg>
+                      <span
+                        className="bike-cue bike-tap-cue"
+                        data-part={key}
+                        style={{ "--x": `${x * 100}%`, "--len": text.join("").length, top: `${textY * 100}%`, "--r": `${TAPS[key].rotate}deg` } as CSSProperties}
+                      >
+                        {text.map((word, i) => (
+                          <span key={i} style={{ animationDelay: `${i * BEAT_MS}ms` }}>
+                            {word}
+                          </span>
+                        ))}
+                      </span>
+                    </div>
                   ))}
                 </div>
 
@@ -763,7 +881,7 @@ export function BikeHero({ scrollHeight = "320vh", className, children, spots }:
           createPortal(
             <div
               ref={sheetRef}
-              className="bike-sheet"
+              className="bike-sheet select-none"
               data-open={sheetOpen || undefined}
               role="dialog"
               tabIndex={-1}

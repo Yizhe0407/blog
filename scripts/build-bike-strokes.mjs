@@ -8,6 +8,11 @@
  * 整包一起壓比每格分開壓小約 18%，分成這幾包只多 6%。
  *
  * 另外把 idmap.png（render-bike-frames.py --idmap）縮成一半存成 fill.png：拆完後 hover 的紅色填色與點擊判定都用它。
+ * parts.json（零件編號對應的名稱與中心）寫成 lib/bike-parts.generated.ts。
+ * wheels.json（完整的輻條、輪框線與遮擋圖）寫成 lib/bike-wheels.generated.ts。
+ * levers.json（煞車把的遮擋圖與它後面的線）寫成 lib/bike-levers.generated.ts。
+ * gears.json（鏈條、飛輪、碟盤的完整線條與遮擋圖）寫成 lib/bike-gears.generated.ts。
+ * crank.json（曲柄每個角度的線條與遮擋圖）寫成 lib/bike-crank.<版面>.generated.ts，各版面分開，前端只載一份。
  * 輸出到 --out/<版面>/，檔名帶內容雜湊（lib/bike-files.ts），由 bake-bike.mjs 上傳 R2。
  */
 
@@ -24,6 +29,10 @@ import { writeHashed } from "./build-bike-sequence.mjs"
 const LOG = "[build-strokes]"
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
 const MODULE = path.join(REPO_ROOT, "lib", "bike-strokes.generated.ts")
+const PARTS_MODULE = path.join(REPO_ROOT, "lib", "bike-parts.generated.ts")
+const WHEELS_MODULE = path.join(REPO_ROOT, "lib", "bike-wheels.generated.ts")
+const LEVERS_MODULE = path.join(REPO_ROOT, "lib", "bike-levers.generated.ts")
+const GEARS_MODULE = path.join(REPO_ROOT, "lib", "bike-gears.generated.ts")
 const LAYOUTS = ["wide", "tall"]
 const STRIDE = 6
 
@@ -95,8 +104,139 @@ async function buildLayout(layout, opts) {
   return { count: frames.length, size, plan, bytes, files }
 }
 
+/** 兩個版面用同一份模型，零件的順序與位置必須一樣。 */
+export async function writeParts(inDir, file = PARTS_MODULE) {
+  const [wide, tall] = await Promise.all(LAYOUTS.map((l) => readFile(path.join(path.resolve(inDir), l, "parts.json"), "utf8").then(JSON.parse)))
+  if (JSON.stringify(wide) !== JSON.stringify(tall)) throw new Error("wide 與 tall 的零件不同")
+  const rows = wide.map((p) => `  ${JSON.stringify(p)},`).join("\n")
+  await writeFile(file, `// 由 scripts/build-bike-strokes.mjs 產生，不要手改。
+
+/** 順序就是筆畫與姿勢表裡的零件編號；center 是組好時的中心，x 左右、-y 車頭方向、z 上下。 */
+export const PARTS = [
+${rows}
+] as const
+`, "utf8")
+  console.log(`${LOG} 已寫出 ${path.relative(REPO_ROOT, file)}`)
+}
+
+/** 輻條兩個版面一樣；輪框線與遮擋圖跟鏡頭有關，各版面一份。 */
+export async function writeWheels(inDir, file = WHEELS_MODULE) {
+  const [wide, tall] = await Promise.all(LAYOUTS.map((l) => readFile(path.join(path.resolve(inDir), l, "wheels.json"), "utf8").then(JSON.parse)))
+  const keys = ["front", "rear"]
+  for (const k of keys) if (JSON.stringify(wide[k].spokes) !== JSON.stringify(tall[k].spokes)) throw new Error("wide 與 tall 的輻條不同")
+  const rows = (pick) => keys.map((k) => `  ${k}: ${JSON.stringify(pick(k))},`).join("\n")
+  await writeFile(file, `// 由 scripts/build-bike-strokes.mjs 產生，不要手改。
+
+/** 每根輻條的花鼓端與輪框端，世界座標 xyz。 */
+export const SPOKES = {
+${rows((k) => wide[k].spokes)}
+}
+
+/** 遮擋圖涵蓋輪心周圍多大（世界單位）、一邊幾格。 */
+export const HIDDEN_REACH = ${wide.reach}
+export const HIDDEN_SIZE = ${wide.size}
+
+/** 第 0 格從鏡頭看過去，輪子平面上被其他零件擋住的地方：一格一位元，y、z 由小到大，base64。 */
+export const HIDDEN = {
+  wide: {
+${rows((k) => wide[k].hidden)}
+  },
+  tall: {
+${rows((k) => tall[k].hidden)}
+  },
+}
+
+/** 整圈輪框內緣線：輪子平面上從車尾方向（+y）往上轉一圈，等分角度的半徑；看得到輪框的哪一邊跟鏡頭有關，各版面一份。 */
+export const RIMS = {
+  wide: {
+${rows((k) => wide[k].rim)}
+  },
+  tall: {
+${rows((k) => tall[k].rim)}
+  },
+}
+`, "utf8")
+  console.log(`${LOG} 已寫出 ${path.relative(REPO_ROOT, file)}`)
+}
+
+/** 跟鏡頭有關，各版面一份。 */
+export async function writeLevers(inDir, file = LEVERS_MODULE) {
+  const read = await Promise.all(LAYOUTS.map((l) => readFile(path.join(path.resolve(inDir), l, "levers.json"), "utf8").then(JSON.parse)))
+  const rows = (pick) => LAYOUTS.map((l, i) => `  ${l}: {\n${["front", "rear"].map((k) => `    ${k}: ${JSON.stringify(pick(read[i][k]))},`).join("\n")}\n  },`).join("\n")
+  await writeFile(file, `// 由 scripts/build-bike-strokes.mjs 產生，不要手改。
+
+/** 遮擋圖涵蓋煞車把中心周圍多大（世界單位）、一邊幾格。 */
+export const COVER_REACH = ${read[0].reach}
+export const COVER_SIZE = ${read[0].size}
+
+/** 第 0 格從鏡頭看過去，煞車把中心的平面上被煞車把擋住的地方，格式同 bike-wheels 的 HIDDEN。front 是左手的前煞。 */
+export const COVER = {
+${rows((v) => v.cover)}
+}
+
+/** 煞車把後面的線，每段 [起點 xyz, 終點 xyz, 兩端半寬, 零件編號]。 */
+export const BEHIND = {
+${rows((v) => v.behind.flat())}
+}
+`, "utf8")
+  console.log(`${LOG} 已寫出 ${path.relative(REPO_ROOT, file)}`)
+}
+
+/** 線條用一格筆畫的格式（encodeFrame），base64；鏈條的路徑與齒盤半徑兩個版面一樣。 */
+export async function writeGears(inDir, file = GEARS_MODULE) {
+  const [wide, tall] = await Promise.all(LAYOUTS.map((l) => readFile(path.join(path.resolve(inDir), l, "gears.json"), "utf8").then(JSON.parse)))
+  if (JSON.stringify([wide.loop, wide.ring, wide.cog]) !== JSON.stringify([tall.loop, tall.ring, tall.cog])) throw new Error("wide 與 tall 的鏈條不同")
+  const lines = (g) => Buffer.from(encodeFrame(g.strokes)).toString("base64")
+  const masks = (g) => Object.entries(g.masks).map(([k, m]) => `    ${k}: ${JSON.stringify(m)},`).join("\n")
+  await writeFile(file, `// 由 scripts/build-bike-strokes.mjs 產生，不要手改。
+
+/** 鏈條、飛輪與兩個碟盤各自單獨描的完整線條，第 0 格的鏡頭；格式是一格筆畫（bike-strokes-codec），base64。 */
+export const GEAR_LINES = {
+  wide: "${lines(wide)}",
+  tall: "${lines(tall)}",
+}
+
+/** 各零件中心的平面上被其他零件擋住的地方，格式同 bike-wheels 的 HIDDEN；reach 是涵蓋多大。 */
+export const GEAR_MASKS = {
+  wide: {
+${masks(wide)}
+  },
+  tall: {
+${masks(tall)}
+  },
+}
+
+/** 滾子中心 [y, z, y, z, …] 排成一圈，順序是踩踏板時鏈條走的方向。 */
+export const CHAIN_LOOP = ${JSON.stringify(wide.loop)}
+
+/** 鏈條繞在大盤與飛輪上的半徑。 */
+export const RING_RADIUS = ${wide.ring}
+export const COG_RADIUS = ${wide.cog}
+`, "utf8")
+  console.log(`${LOG} 已寫出 ${path.relative(REPO_ROOT, file)}`)
+}
+
+export async function writeCrank(inDir, dir = path.join(REPO_ROOT, "lib")) {
+  for (const layout of LAYOUTS) {
+    const { reach, frames, sides, behind, spindles } = JSON.parse(await readFile(path.join(path.resolve(inDir), layout, "crank.json"), "utf8"))
+    const lines = Buffer.from(packChunk(frames.map((f, i) => [i, encodeFrame(f)]))).toString("base64")
+    const file = path.join(dir, `bike-crank.${layout}.generated.ts`)
+    await writeFile(file, `// 由 scripts/build-bike-strokes.mjs 產生，不要手改。格式見 bike-crank.ts。
+import type { CrankData } from "@/lib/bike-crank"
+
+export const CRANK: CrankData = ${JSON.stringify({ reach, lines, sides, behind: behind.flat(), spindles })}
+`, "utf8")
+    console.log(`${LOG} 已寫出 ${path.relative(REPO_ROOT, file)}`)
+  }
+}
+
 async function main() {
   const opts = parseArgs(process.argv.slice(2))
+  await writeParts(opts.in)
+  await writeWheels(opts.in)
+  await writeLevers(opts.in)
+  await writeGears(opts.in)
+  await writeCrank(opts.in)
   const out = {}
   for (const l of LAYOUTS) out[l] = await buildLayout(l, opts)
   if (out.wide.count !== out.tall.count) throw new Error("wide 與 tall 的影格數不同")

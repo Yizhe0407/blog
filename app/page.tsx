@@ -74,7 +74,7 @@ export default function HomePage() {
         </div>
       </BikeHero>
 
-      <section className="mx-auto max-w-[1440px] px-5 sm:px-8 md:px-12 lg:px-[72px] pb-16">
+      <section className="select-none mx-auto max-w-[1440px] px-5 sm:px-8 md:px-12 lg:px-[72px] pb-16">
         <div className="mb-6 flex items-center gap-1.5">
           <span
             className="inline-block px-2 py-0.5 text-base capitalize leading-[1.4] rounded-tag border-[1.5px] border-ink bg-tan font-bold text-ink"

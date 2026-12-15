@@ -185,6 +185,20 @@ export function decodeFrame(bytes: Uint8Array, pose: ArrayLike<number>, size: re
   return out
 }
 
+/** 世界座標投影到出圖座標，跟 shader 的 project 同一個算法。第三個值是這個深度下一個世界單位等於幾個出圖像素。 */
+export function project(pose: ArrayLike<number>, part: number, x: number, y: number, z: number, size: readonly number[]): [number, number, number] {
+  const shift = OFFSETS + part * 3
+  const X = x + pose[shift]
+  const Y = y + pose[shift + 1]
+  const Z = z + pose[shift + 2]
+  const s = -pose[FOCAL] / (pose[8] * X + pose[9] * Y + pose[10] * Z + pose[11])
+  return [
+    size[0] / 2 + (pose[0] * X + pose[1] * Y + pose[2] * Z + pose[3]) * s,
+    size[1] / 2 - (pose[4] * X + pose[5] * Y + pose[6] * Z + pose[7]) * s,
+    s,
+  ]
+}
+
 /** 任意時間點（可以是小數格）的姿勢，用 Catmull-Rom 內插；整數格就是原本那一列。 */
 export function poseAt(poses: Float32Array, count: number, t: number): Float32Array {
   const width = poses.length / count
@@ -229,4 +243,12 @@ export function unpackChunk(bytes: Uint8Array): Map<number, Uint8Array> {
     at += len
   }
   return out
+}
+
+export const unpackBase64 = (data: string) => Uint8Array.from(atob(data), (c) => c.charCodeAt(0))
+
+/** 遮擋圖（一格一位元，base64）攤成一格一個位元組，給貼圖用；255 是被擋住。 */
+export function unpackMask(data: string): Uint8Array {
+  const bits = unpackBase64(data)
+  return Uint8Array.from({ length: bits.length * 8 }, (_, i) => ((bits[i >> 3] >> (i & 7)) & 1) * 255)
 }
