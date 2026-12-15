@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { CELL, LEADER, type Placement, type Rect, type Stage, cellMap, layoutLabels, overlaps, panelUp } from "./bike-labels"
+import { CELL, LEADER, type Placement, type Rect, type Stage, cellMap, layoutLabels, overlaps, placePanel } from "./bike-labels"
 
 const W = 800
 const H = 500
@@ -126,20 +126,39 @@ describe("cellMap", () => {
   })
 })
 
-describe("panelUp", () => {
+describe("cellMap：判定圖比格子粗", () => {
+  it("同一個零件裡面沒有空洞", () => {
+    const at = cellMap({ w: 10, h: 10 }, () => "a", 99, 99)
+    for (let x = 0; x < 99; x++) for (let y = 0; y < 99; y++) expect(at(x, y)).toBe("a")
+  })
+})
+
+describe("placePanel", () => {
   const p: Placement = { key: "a", side: "right", anchor: [100, 250], bend: [140, 230], label: [152, 230], rect: [152, 215, 242, 245], cost: 0 }
 
   it("下方有線稿時往上展開", () => {
-    expect(panelUp(p, [150, 80], stageOf({ x: [150, 260, 320, 340] }), [])).toBe(true)
+    expect(placePanel(p, [150, 80], stageOf({ x: [150, 260, 320, 340] }), [])).toEqual({ up: true, dx: 0 })
   })
 
   it("寧可壓到線稿也不蓋住別的標籤", () => {
     const below: Rect = [152, 255, 300, 340]
-    expect(panelUp(p, [150, 80], stageOf({ x: [100, 120, 400, 210] }), [below])).toBe(true)
+    expect(placePanel(p, [150, 80], stageOf({ x: [100, 120, 400, 210] }), [below])).toEqual({ up: true, dx: 0 })
   })
 
   it("上方會超出舞台時往下展開", () => {
     const top: Placement = { ...p, label: [152, 40], rect: [152, 25, 242, 55] }
-    expect(panelUp(top, [150, 80], stageOf({}), [])).toBe(false)
+    expect(placePanel(top, [150, 80], stageOf({}), [])).toEqual({ up: false, dx: 0 })
+  })
+
+  const near: Placement = { ...p, label: [152, 130], rect: [152, 115, 242, 145] }
+
+  it("上方碰到導覽列時往旁邊讓開，不往下蓋住零件", () => {
+    const stage = stageOf({ x: [150, 150, 320, 240] }, [[60, 10, 180, 70]])
+    expect(placePanel(near, [150, 80], stage, [])).toEqual({ up: true, dx: 36 })
+  })
+
+  it("讓不開導覽列時往下展開，寧可壓到線稿", () => {
+    const stage = stageOf({ x: [150, 150, 320, 240] }, [[0, 10, 600, 70]])
+    expect(placePanel(near, [150, 80], stage, [])).toEqual({ up: false, dx: 0 })
   })
 })

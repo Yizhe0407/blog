@@ -25,7 +25,7 @@ import {
   sectionProgress,
 } from "@/lib/bike-sequence"
 import { FRAME_COUNT, ID_COLORS, LAYOUTS } from "@/lib/bike-sequence.generated"
-import { type Placement, type Rect, type Stage, cellMap, layoutLabels, panelUp } from "@/lib/bike-labels"
+import { type Placement, type Rect, type Stage, cellMap, layoutLabels, placePanel } from "@/lib/bike-labels"
 import { CHUNK_COUNT, createStrokeCanvas, fetchChunk, fetchPoses, fillUrl, frameCache } from "@/lib/bike-strokes"
 import { decodeFrame, poseAt } from "@/lib/bike-strokes-codec"
 
@@ -128,7 +128,7 @@ export function BikeHero({ scrollHeight = "320vh", className, children, spots }:
   const [frame, setFrame] = useState<{ layout: Layout; width: number; avif: boolean; vector: boolean } | null>(null)
   const [mapReady, setMapReady] = useState(false)
   const [placed, setPlaced] = useState<{ w: number; h: number; at: Partial<Record<HotspotKey, Placement>> } | null>(null)
-  const [panelOnTop, setPanelOnTop] = useState(false)
+  const [panelAt, setPanelAt] = useState({ up: false, dx: 0 })
 
   // 捲動時用 WebGL 畫筆畫；不動或沒有 WebGL2 時只放一張拆好的圖
   useEffect(() => {
@@ -416,14 +416,14 @@ export function BikeHero({ scrollHeight = "320vh", className, children, spots }:
     vectorRef.current?.redraw(active)
   }, [active])
 
-  // 說明框的內容（最新文章標題）長短不一，打開時量實際大小再決定往上或往下展開
+  // 說明框的內容（最新文章標題）長短不一，打開時量實際大小再決定放哪裡
   useLayoutEffect(() => {
     const panel = panelRef.current
     const p = active && placed?.at[active]
     const stage = stageMap.current
     if (!panel || !p || !stage) return
     const others = Object.values(placed.at).filter((q) => q && q.key !== p.key).map((q) => q!.rect)
-    setPanelOnTop(panelUp(p, [panel.offsetWidth + 3, panel.offsetHeight + 3], stage, others))
+    setPanelAt(placePanel(p, [panel.offsetWidth, panel.offsetHeight], stage, others))
   }, [active, placed])
 
   // 說明的標籤捲出畫面就收起面板
@@ -710,7 +710,7 @@ export function BikeHero({ scrollHeight = "320vh", className, children, spots }:
                         data-dim={(active && active !== key) || undefined}
                         style={{ ...pos, "--i": i } as CSSProperties}
                         data-side={p?.side}
-                        data-up={(expanded && panelOnTop) || undefined}
+                        data-up={(expanded && panelAt.up) || undefined}
                         onBlur={(e) => {
                           // relatedTarget 是 null 代表點在空白處或切換視窗，不是用 Tab 離開
                           if (!tall && e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) close()
@@ -740,7 +740,7 @@ export function BikeHero({ scrollHeight = "320vh", className, children, spots }:
                           <span>{s.part}</span>
                         </button>
                         {expanded && (
-                          <div ref={panelRef} className="bike-label-panel">
+                          <div ref={panelRef} className="bike-label-panel" style={{ translate: `${panelAt.dx}px 0` }}>
                             <p className="bike-card-desc">{s.desc}</p>
                             <SpotLink spot={s} href={randomHref ?? s.href} />
                           </div>

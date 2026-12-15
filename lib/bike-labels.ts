@@ -153,13 +153,23 @@ export function cellMap(
   const grid: (string | null)[] = new Array(gw * gh).fill(null)
   const sx = width / map.w / CELL
   const sy = height / map.h / CELL
+  // 第 i 個像素占哪幾格：到下一個像素的起點為止，判定圖比格子粗時才不會留下空洞
+  const span = (i: number, scale: number, max: number) => {
+    const from = Math.min(max - 1, Math.floor(i * scale))
+    return [from, Math.min(max - 1, Math.max(from, Math.floor((i + 1) * scale) - 1))]
+  }
   for (let y = 0; y < map.h; y++) {
-    const gy = Math.min(gh - 1, Math.floor(y * sy))
+    const [top, bottom] = span(y, sy, gh)
     for (let x = 0; x < map.w; x++) {
       const k = kind(y * map.w + x)
       if (!k) continue
-      const g = gy * gw + Math.min(gw - 1, Math.floor(x * sx))
-      grid[g] = grid[g] === null || grid[g] === k ? k : "ink"
+      const [left, right] = span(x, sx, gw)
+      for (let gy = top; gy <= bottom; gy++) {
+        for (let gx = left; gx <= right; gx++) {
+          const g = gy * gw + gx
+          grid[g] = grid[g] === null || grid[g] === k ? k : "ink"
+        }
+      }
     }
   }
   return (x, y) => {
@@ -217,18 +227,33 @@ function fallback(key: string, anchor: Point, size: readonly [number, number], s
   return { key, side, anchor, bend: [x, y], label: [x, y], rect: labelRect(side, [x, y], size), cost: 10, stuck: true }
 }
 
-/** 展開的說明框貼著標籤往外側展開；上下兩個方向挑壓到線稿、其他標籤和畫面外比較少的。 */
-export function panelUp(p: Placement, size: readonly [number, number], stage: Stage, others: readonly Rect[]): boolean {
-  const [w, h] = size
+/**
+ * 展開的說明框放在標籤上方或下方，預設和標籤的內側邊對齊；撞到導覽列、文案或別的標籤時可以左右平移 dx 讓開，但不離開標籤。
+ * 挑被擋住、蓋住別的標籤、壓到線稿比較少的；都一樣好就放下方、不平移。
+ */
+export function placePanel(p: Placement, [w, h]: readonly [number, number], stage: Stage, others: readonly Rect[]): { up: boolean; dx: number } {
+  const g = LEADER.gap
+  const avoid = stage.avoid ?? []
   const x0 = p.side === "left" ? p.rect[2] - w : p.rect[0]
-  const score = (y0: number) => {
-    const r: Rect = [x0, y0, x0 + w, y0 + h]
-    // 超出舞台最糟，其次是蓋住別的標籤，壓到線稿只是暫時擋住車子
-    const out = r[0] < 0 || r[1] < 0 || r[2] > stage.width || r[3] > stage.height ? 1e9 : 0
-    const covered = others.filter((o) => overlaps(o, r)).length * 1e6
-    return out + covered + inked(stage, r)
+  const touches = (dx: number) => x0 + dx < p.rect[2] && x0 + dx + w > p.rect[0]
+  const shifts = [0, ...[...avoid, ...others].flatMap((r) => [r[2] + g - x0, r[0] - g - w - x0]).filter(touches)]
+  let best = { up: false, dx: 0 }
+  let least = Infinity
+  for (const dx of shifts) {
+    for (const up of [false, true]) {
+      const y0 = up ? p.rect[1] - g - h : p.rect[3] + g
+      const r: Rect = [x0 + dx, y0, x0 + dx + w, y0 + h]
+      // 超出舞台或被導覽列蓋住就看不到，最糟；其次是蓋住別的標籤，壓到線稿只是暫時擋住車子
+      const hidden = r[0] < 0 || r[1] < 0 || r[2] > stage.width || r[3] > stage.height || avoid.some((o) => overlaps(o, r))
+      const covered = others.filter((o) => overlaps(o, r)).length
+      const score = (hidden ? 1e9 : 0) + covered * 1e6 + inked(stage, r)
+      if (score < least) {
+        least = score
+        best = { up, dx }
+      }
+    }
   }
-  return score(p.rect[1] - LEADER.gap - h) < score(p.rect[3] + LEADER.gap)
+  return best
 }
 
 function mean(xs: number[]) {

@@ -70,7 +70,7 @@ pnpm clean:bike -- <上次部署的 ref>     # 新版部署後刪掉 R2 上舊�
 	- 硬性條件：引線不穿過別的零件、標籤不壓線稿、不重疊、不交叉，避開導覽列與頁面文案。
 	- 評分：長度、代表點深度、朝外、朝上，權重在 `WEIGHT`，每項都有測試（`lib/bike-labels.test.ts`）。
 	- 只在拆完的狀態下量；判定圖與位置載入後就留著，往回捲時標籤才收得起來。出場是點、線、標籤依序，收起倒著來，時間都在 `globals.css` 的 `prefers-reduced-motion: no-preference` 區塊。
-	- 說明框打開時才量它的大小，決定往上或往下展開（`panelUp`）。
+	- 說明框打開時才量它的大小，決定往上或往下展開，碰到導覽列或文案時左右讓開（`placePanel`）。
 	- 候選代表點是出圖時從 `focus.png` 算的 pole of inaccessibility（`scripts/build-bike-sequence.mjs` 的 `anchorPoints`），存在 `lib/bike-sequence.generated.ts`。
 - 出圖流程（`pnpm bake:bike`，`scripts/bake-bike.mjs` 串起來）：
 	- `scripts/render-bike-frames.py`：每格依零件的凸包頂點取景並反覆修正到置中（不用外框盒，外框盒的角離零件太遠會讓車子偏移縮小）；出點陣母片（全部格數，用來算裁切範圍與擬聲字位置）、高亮圖、`idmap.png`、`focus.png`（只塗每個熱區的代表零件）、筆畫 JSON 與 `poses.json`。取景貼緊最外側的零件，最外側換人時鏡頭會急轉，所以位置再沿時間平滑（`camera_path`），頭尾兩格不變。

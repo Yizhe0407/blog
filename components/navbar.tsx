@@ -49,11 +49,11 @@ export function Navbar() {
 
   return (
     <header
-      className="fixed top-0 left-0 right-0 z-50 flex justify-center pt-8 px-3 sm:px-6 will-change-transform motion-safe:transition-transform motion-safe:duration-350 ease-[cubic-bezier(0.4,0,0.2,1)]"
+      className="pointer-events-none fixed top-0 left-0 right-0 z-50 flex justify-center pt-8 px-3 sm:px-6 will-change-transform motion-safe:transition-transform motion-safe:duration-350 ease-[cubic-bezier(0.4,0,0.2,1)]"
       style={{ transform: visible ? "translateY(0)" : "translateY(-100%)" }}
       onFocus={() => setVisible(true)}
     >
-      <nav aria-label="主選單" className="flex items-center gap-1 comic rounded-card bg-surface/95 backdrop-blur-sm px-4 sm:px-6 py-4 h-[72px] w-full max-w-[380px]">
+      <nav aria-label="主選單" className="pointer-events-auto flex items-center gap-1 comic rounded-card bg-surface/95 backdrop-blur-sm px-4 sm:px-6 py-4 h-[72px] w-full max-w-[380px]">
 
         {/* Home icon with its own underline */}
         <Link
