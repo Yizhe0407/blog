@@ -1,5 +1,8 @@
+import type { Metadata } from "next"
 import Link from "next/link"
 import { ArrowLeft } from "lucide-react"
+
+export const metadata: Metadata = { title: "404" }
 
 export default function NotFound() {
   return (
@@ -8,11 +11,11 @@ export default function NotFound() {
         404
       </p>
 
-      <p
+      <h1
         className="mt-4 text-[17px] font-medium capitalize text-foreground"
       >
         The page you are looking for does not exist!
-      </p>
+      </h1>
 
       <Link
         href="/"

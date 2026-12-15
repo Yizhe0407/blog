@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useState } from "react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { Home } from "lucide-react"
@@ -14,8 +14,11 @@ const navLinks = [
 export function Navbar() {
   const pathname = usePathname()
   const [visible, setVisible] = useState(true)
-  const lastScrollY = useRef(0)
-  const rafId = useRef<number>(0)
+  const [lastPath, setLastPath] = useState(pathname)
+  if (lastPath !== pathname) {
+    setLastPath(pathname)
+    setVisible(true)
+  }
 
   // Active index among the 3 nav links (-1 = none, e.g. on home page)
   const activeNavIndex = navLinks.findIndex(
@@ -24,48 +27,40 @@ export function Navbar() {
   )
   const isHome = pathname === "/"
 
-  // Reset scroll baseline on route change so the hide-on-scroll logic restarts correctly
   useEffect(() => {
-    lastScrollY.current = window.scrollY
-    const id = requestAnimationFrame(() => setVisible(true))
-    return () => cancelAnimationFrame(id)
-  }, [pathname])
-
-  useEffect(() => {
+    let lastY = window.scrollY
+    let raf = 0
     const onScroll = () => {
-      cancelAnimationFrame(rafId.current)
-      rafId.current = requestAnimationFrame(() => {
-        const currentY = window.scrollY
-        const delta = currentY - lastScrollY.current
-        if (Math.abs(delta) >= 5) {
-          setVisible(delta < 0 || currentY < 80)
-          lastScrollY.current = currentY
-        }
+      cancelAnimationFrame(raf)
+      raf = requestAnimationFrame(() => {
+        const y = window.scrollY
+        const delta = y - lastY
+        if (Math.abs(delta) < 5) return
+        setVisible(delta < 0 || y < 80)
+        lastY = y
       })
     }
     window.addEventListener("scroll", onScroll, { passive: true })
     return () => {
       window.removeEventListener("scroll", onScroll)
-      cancelAnimationFrame(rafId.current)
+      cancelAnimationFrame(raf)
     }
-  }, [])
+  }, [pathname])
 
   return (
     <header
-      className="fixed top-0 left-0 right-0 z-50 flex justify-center pt-8 px-3 sm:px-6"
-      style={{
-        transform: visible ? "translateY(0)" : "translateY(-100%)",
-        transition: "transform 0.35s cubic-bezier(0.4, 0, 0.2, 1)",
-        willChange: "transform",
-      }}
+      className="fixed top-0 left-0 right-0 z-50 flex justify-center pt-8 px-3 sm:px-6 will-change-transform motion-safe:transition-transform motion-safe:duration-350 ease-[cubic-bezier(0.4,0,0.2,1)]"
+      style={{ transform: visible ? "translateY(0)" : "translateY(-100%)" }}
+      onFocus={() => setVisible(true)}
     >
-      <nav className="flex items-center gap-1 comic rounded-card bg-surface/95 backdrop-blur-sm px-4 sm:px-6 py-4 h-[72px] w-full max-w-[380px]">
+      <nav aria-label="主選單" className="flex items-center gap-1 comic rounded-card bg-surface/95 backdrop-blur-sm px-4 sm:px-6 py-4 h-[72px] w-full max-w-[380px]">
 
         {/* Home icon with its own underline */}
         <Link
           href="/"
           className="relative flex items-center justify-center w-11 h-11 shrink-0 mr-3"
           aria-label="Home"
+          aria-current={isHome ? "page" : undefined}
         >
           <Home size={20} className="text-foreground" />
           <span
@@ -79,10 +74,11 @@ export function Navbar() {
 
         {/* Nav links with a single shared sliding underline */}
         <div className="flex flex-1 relative">
-          {navLinks.map(({ label, href, external }) => (
+          {navLinks.map(({ label, href, external }, i) => (
             <Link
               key={href}
               href={href}
+              aria-current={pathname === href ? "page" : i === activeNavIndex ? true : undefined}
               {...(external && { target: "_blank", rel: "noopener noreferrer" })}
               className="flex-1 flex items-center justify-center px-3 py-2 font-[family-name:var(--font-open-huninn)] text-[13.5px] font-semibold text-subtle hover:text-foreground transition-colors"
             >

@@ -1,61 +1,35 @@
 "use client"
 
-import { useEffect, useRef, useState } from "react"
-import type { Heading } from "@/lib/posts"
+import { useEffect, useState } from "react"
+import type { Heading } from "@/lib/headings"
 
-const STICKY_OFFSET = 140 // must match scroll-mt-[140px] on headings
-
-function useTocState(headings: Heading[]) {
-  const [activeId, setActiveId] = useState<string>(headings[0]?.id ?? "")
-  const suppressRef = useRef(false)
+/** 標題越過定位線（scroll-margin-top）就算進入那一節，點目錄也是捲到同一條線。 */
+function useActiveHeading(headings: Heading[]) {
+  const [activeId, setActiveId] = useState(headings[0]?.id)
 
   useEffect(() => {
-    if (headings.length === 0) return
-
-    const onScroll = () => {
-      if (suppressRef.current) return
-      const threshold = window.scrollY + STICKY_OFFSET
-      let current = headings[0]?.id ?? ""
-      for (const { id } of headings) {
-        const el = document.getElementById(id)
-        if (el && el.offsetTop <= threshold) current = id
-      }
-      setActiveId(current)
-    }
-
-    window.addEventListener("scroll", onScroll, { passive: true })
-    onScroll()
-    return () => window.removeEventListener("scroll", onScroll)
+    const els = headings.flatMap(({ id }) => document.getElementById(id) ?? [])
+    if (els.length === 0) return
+    // 捲動位置可能是小數，留 1px 誤差
+    const line = parseFloat(getComputedStyle(els[0]).scrollMarginTop) + 1
+    const observer = new IntersectionObserver(
+      () => setActiveId((els.findLast((el) => el.getBoundingClientRect().top <= line) ?? els[0]).id),
+      // 下緣放到很遠，定位線以下都算在範圍內，一次捲很遠也不會漏
+      { rootMargin: `-${line}px 0px 1000000px 0px`, threshold: [0, 1] },
+    )
+    els.forEach((el) => observer.observe(el))
+    return () => observer.disconnect()
   }, [headings])
 
-  const handleClick = (e: React.MouseEvent, id: string) => {
-    e.preventDefault()
-    const el = document.getElementById(id)
-    if (!el) return
-
-    setActiveId(id)
-    suppressRef.current = true
-    clearTimeout((handleClick as unknown as { _timer?: number })._timer)
-    ;(handleClick as unknown as { _timer?: number })._timer = window.setTimeout(
-      () => { suppressRef.current = false },
-      900,
-    )
-
-    const top = el.getBoundingClientRect().top + window.scrollY - STICKY_OFFSET
-    window.scrollTo({ top: Math.max(0, top), behavior: "smooth" })
-  }
-
-  return { activeId, handleClick }
+  return activeId
 }
 
 function TocLinks({
   headings,
   activeId,
-  handleClick,
 }: {
   headings: Heading[]
-  activeId: string
-  handleClick: (e: React.MouseEvent, id: string) => void
+  activeId: string | undefined
 }) {
   return (
     <ul className="space-y-0.5">
@@ -65,7 +39,7 @@ function TocLinks({
           <li key={id}>
             <a
               href={`#${id}`}
-              onClick={(e) => handleClick(e, id)}
+              aria-current={isActive || undefined}
               className={[
                 "flex items-start gap-2 rounded-tag px-2.5 py-1.5 text-[12.5px] leading-[1.5] transition-all duration-150",
                 level === 3 ? "ml-3.5" : "",
@@ -78,7 +52,7 @@ function TocLinks({
                 className={[
                   "mt-[0.48em] shrink-0 rounded-full transition-colors duration-150",
                   level === 2 ? "h-[5px] w-[5px]" : "h-[3.5px] w-[3.5px]",
-                  isActive ? "bg-red" : "bg-muted-foreground",
+                  isActive ? "bg-red" : "bg-subtle",
                 ].join(" ")}
                 aria-hidden="true"
               />
@@ -93,12 +67,12 @@ function TocLinks({
 
 /** Desktop sidebar panel (used inside aside.hidden.xl:block) */
 export function TableOfContents({ headings }: { headings: Heading[] }) {
-  const { activeId, handleClick } = useTocState(headings)
+  const activeId = useActiveHeading(headings)
 
   if (headings.length === 0) return null
 
   return (
-    <div className="comic rounded-box overflow-hidden bg-surface">
+    <div className="comic rounded-box max-h-[calc(100svh-150px)] overflow-y-auto bg-surface">
       <div className="px-5 pt-3.5 pb-1.5">
         <p
           className="text-lg font-semibold uppercase tracking-[0.12em] text-foreground"
@@ -106,10 +80,9 @@ export function TableOfContents({ headings }: { headings: Heading[] }) {
           目錄
         </p>
       </div>
-      <nav className="px-3.5 pt-1.5 pb-3">
-        <TocLinks headings={headings} activeId={activeId} handleClick={handleClick} />
+      <nav aria-label="目錄" className="px-3.5 pt-1.5 pb-3">
+        <TocLinks headings={headings} activeId={activeId} />
       </nav>
     </div>
   )
 }
-

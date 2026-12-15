@@ -1,3 +1,4 @@
+import { Year } from "@/components/year"
 import { socialLinks } from "@/lib/social-links"
 
 export function Footer() {
@@ -19,7 +20,7 @@ export function Footer() {
       </div>
 
       <p className="text-subtle text-[15px] text-center">
-        &copy; {new Date().getFullYear()} Liao Yizhe &middot;{" "}
+        &copy; <Year /> Liao Yizhe &middot;{" "}
         <a
           href="https://yizhe.dev/privacy"
           target="_blank"

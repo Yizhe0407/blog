@@ -1,3 +1,4 @@
+import type { Metadata } from "next"
 import Link from "next/link"
 import { notFound } from "next/navigation"
 import { ChevronRight } from "lucide-react"
@@ -8,10 +9,23 @@ export async function generateStaticParams() {
   return getAllCategories().map((cat) => ({ slug: cat.name }))
 }
 
+// 分類都在建置時產生，其他網址直接 404
+export const dynamicParams = false
+
 type Props = { params: Promise<{ slug: string }> }
 
-export default async function TopicPage({ params }: Props) {
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params
+  const name = decodeURIComponent(slug)
+  return {
+    title: name.charAt(0).toUpperCase() + name.slice(1),
+    description: `Notes about ${name}.`,
+    alternates: { canonical: `/topics/${encodeURIComponent(name)}` },
+  }
+}
+
+export default async function TopicPage({ params }: Props) {
+  const slug = decodeURIComponent((await params).slug)
   const posts = getPostsByCategory(slug)
   if (posts.length === 0) notFound()
 
@@ -19,7 +33,7 @@ export default async function TopicPage({ params }: Props) {
     <div className="mx-auto max-w-[1440px] px-5 sm:px-8 md:px-12 lg:px-[72px] pb-16">
       {/* Breadcrumb */}
       <nav
-        className="flex items-center gap-1.5 pt-10 text-[13px] text-muted-foreground"
+        className="flex items-center gap-1.5 pt-10 text-[13px] text-subtle"
         aria-label="Breadcrumb"
       >
         <Link href="/topics" className="hover:text-red transition-colors">
@@ -37,7 +51,7 @@ export default async function TopicPage({ params }: Props) {
           {slug}
         </h1>
         <p
-          className="mt-4 text-[15px] text-muted-foreground"
+          className="mt-4 text-[15px] text-subtle"
         >
           {posts.length} {posts.length === 1 ? "note" : "notes"}
         </p>

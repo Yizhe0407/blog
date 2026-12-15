@@ -1,10 +1,10 @@
 import type { Metadata } from "next"
-import { Comic_Relief } from "next/font/google"
-import localFont from "next/font/local"
+import { Comic_Relief, Huninn } from "next/font/google"
 import Script from "next/script"
 import { Navbar } from "@/components/navbar"
 import { Footer } from "@/components/footer"
 import { PageTransition } from "@/components/page-transition"
+import { SITE_URL } from "@/lib/site"
 import "./globals.css"
 
 const comicRelief = Comic_Relief({
@@ -15,16 +15,21 @@ const comicRelief = Comic_Relief({
   adjustFontFallback: false,
 })
 
-const openHuninn = localFont({
-  src: "../public/fonts/jf-openhuninn-2.1.ttf",
+// 中文字切成很多小檔，瀏覽器只抓頁面上用到的
+const openHuninn = Huninn({
+  weight: "400",
+  subsets: ["latin"],
   variable: "--font-open-huninn",
   display: "swap",
+  adjustFontFallback: false,
 })
 
 export const metadata: Metadata = {
-  title: "Yizhe | Blog",
+  metadataBase: new URL(SITE_URL),
+  title: { default: "Yizhe | Blog", template: "%s | Yizhe" },
   description:
     "A personal space for ideas, notes, reflections, and everything I find worth keeping.",
+  openGraph: { siteName: "Yizhe | Blog", locale: "zh_TW", type: "website" },
 }
 
 export default function RootLayout({
@@ -32,12 +37,19 @@ export default function RootLayout({
 }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html
-      lang="en"
+      lang="zh-Hant-TW"
+      data-scroll-behavior="smooth"
       className={`${comicRelief.variable} ${openHuninn.variable}`}
     >
       <body className="min-h-screen antialiased flex flex-col">
+        <a
+          href="#main"
+          className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-box focus:border-2 focus:border-ink focus:bg-surface focus:px-4 focus:py-2"
+        >
+          跳到主要內容
+        </a>
         <Navbar />
-        <main className="flex-1 pt-[84px] sm:pt-[122px]">
+        <main id="main" tabIndex={-1} className="outline-none flex-1 pt-[84px] sm:pt-[122px]">
           <PageTransition>{children}</PageTransition>
         </main>
         <Footer />

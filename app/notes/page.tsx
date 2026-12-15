@@ -1,5 +1,12 @@
+import type { Metadata } from "next"
 import { getAllPosts } from "@/lib/posts"
 import { NotesSearch } from "@/components/notes-search"
+
+export const metadata: Metadata = {
+  title: "Notes",
+  description: "All notes by Yizhe.",
+  alternates: { canonical: "/notes" },
+}
 
 export default function NotesPage() {
   const posts = getAllPosts()

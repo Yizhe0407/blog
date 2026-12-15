@@ -1,3 +1,4 @@
+import type { Metadata } from "next"
 import Link from "next/link"
 import {
   MessageCircle,
@@ -26,6 +27,12 @@ const ICON_MAP: Record<string, LucideIcon> = {
   notes: FileText,
 }
 
+export const metadata: Metadata = {
+  title: "Topics",
+  description: "Notes by topic.",
+  alternates: { canonical: "/topics" },
+}
+
 export default function TopicsPage() {
   const categories = getAllCategories()
 
@@ -39,7 +46,7 @@ export default function TopicsPage() {
           TOPICS
         </h1>
         <p
-          className="mt-4 text-[15px] text-muted-foreground"
+          className="mt-4 text-[15px] text-subtle"
         >
           {categories.length} topics · {categories.reduce((s, c) => s + c.count, 0)} notes
         </p>
@@ -50,7 +57,7 @@ export default function TopicsPage() {
         {categories.map((cat) => {
           const Icon: LucideIcon = ICON_MAP[cat.name.toLowerCase()] ?? Tag
           return (
-            <Link key={cat.name} href={`/topics/${cat.name}`} className="group block w-[calc(50%-10px)] sm:w-[calc(33.333%-14px)] lg:w-[calc(25%-15px)]">
+            <Link key={cat.name} href={`/topics/${encodeURIComponent(cat.name)}`} className="group block w-[calc(50%-10px)] sm:w-[calc(33.333%-14px)] lg:w-[calc(25%-15px)]">
               <div className="flex flex-col items-center justify-center gap-3 h-[152px] comic comic-lift rounded-box bg-surface group-hover:bg-red">
                 <Icon
                   size={36}
@@ -63,7 +70,7 @@ export default function TopicsPage() {
                     {cat.name}
                   </span>
                   <span
-                    className="text-[12px] text-muted-foreground transition-colors duration-200 group-hover:text-white/80"
+                    className="text-[12px] text-subtle transition-colors duration-200 group-hover:text-white/80"
                   >
                     {cat.count} {cat.count === 1 ? "note" : "notes"}
                   </span>

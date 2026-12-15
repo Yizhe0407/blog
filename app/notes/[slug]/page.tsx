@@ -1,30 +1,70 @@
+import type { Metadata } from "next"
 import { notFound } from "next/navigation"
 import Image from "next/image"
 import { Calendar, Clock } from "lucide-react"
-import { MDXRemote } from "next-mdx-remote/rsc"
+import { compileMDX } from "next-mdx-remote/rsc"
 import remarkGfm from "remark-gfm"
 import rehypePrettyCode from "rehype-pretty-code"
-import { getAllPosts, getPostBySlug, extractHeadings } from "@/lib/posts"
+import { getAllPosts, getPostBySlug, getRelatedPosts } from "@/lib/posts"
+import { type Heading, rehypeHeadings } from "@/lib/headings"
+import { formatDate } from "@/lib/utils"
 import { NoteCard } from "@/components/note-card"
 import { TableOfContents } from "@/components/table-of-contents"
 import { mdxComponents } from "@/mdx-components"
+import { codeTheme } from "@/lib/code-theme"
 import { rehypeImageSize } from "@/lib/image-size"
 
 export async function generateStaticParams() {
   return getAllPosts().map((post) => ({ slug: post.slug }))
 }
 
+// 文章都在建置時產生，其他網址直接 404
+export const dynamicParams = false
+
 type Props = { params: Promise<{ slug: string }> }
 
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const post = getPostBySlug(decodeURIComponent((await params).slug))
+  if (!post) return {}
+  const { slug, title, excerpt, date, coverImage } = post.meta
+  const url = `/notes/${encodeURIComponent(slug)}`
+  return {
+    title,
+    description: excerpt,
+    alternates: { canonical: url },
+    openGraph: { type: "article", locale: "zh_TW", siteName: "Yizhe | Blog", title, description: excerpt, url, publishedTime: date, images: coverImage },
+    twitter: { card: "summary_large_image" },
+  }
+}
+
 export default async function PostPage({ params }: Props) {
-  const { slug } = await params
+  const slug = decodeURIComponent((await params).slug)
   const post = getPostBySlug(slug)
   if (!post) notFound()
 
   const { meta, content } = post
-  const headings = extractHeadings(content)
+  const headings: Heading[] = []
+  const { content: body } = await compileMDX({
+    source: content,
+    components: mdxComponents,
+    options: {
+      mdxOptions: {
+        remarkPlugins: [remarkGfm],
+        remarkRehypeOptions: { footnoteLabel: "註腳" },
+        rehypePlugins: [
+          [rehypeHeadings, headings],
+          rehypeImageSize,
+          [rehypePrettyCode, {
+            theme: codeTheme,
+            keepBackground: false,
+            defaultLang: "plaintext",
+          }],
+        ],
+      },
+    },
+  })
 
-  const related = getAllPosts().filter((p) => p.slug !== slug).slice(0, 2)
+  const related = getRelatedPosts(meta).slice(0, 2)
 
   return (
     <div className="mx-auto max-w-[1200px] px-6 pt-10 pb-20">
@@ -38,17 +78,17 @@ export default async function PostPage({ params }: Props) {
         </span>
 
         <h1
-          className="text-[30px] font-bold text-foreground leading-[1.35] capitalize mb-3"
+          className="text-[30px] font-bold text-foreground leading-[1.35] mb-3"
         >
           {meta.title}
         </h1>
 
         <div
-          className="flex items-center gap-3 text-muted-foreground text-[12.5px] mb-7"
+          className="flex items-center gap-3 text-subtle text-[12.5px] mb-7"
         >
           <span className="flex items-center gap-1.5">
             <Calendar size={11} />
-            {meta.date}
+            <time dateTime={meta.date}>{formatDate(meta.date)}</time>
           </span>
           <span className="w-px h-3 bg-line" aria-hidden="true" />
           <span className="flex items-center gap-1.5">
@@ -65,8 +105,9 @@ export default async function PostPage({ params }: Props) {
               alt={meta.title}
               width={1200}
               height={675}
+              sizes="(min-width: 1200px) 930px, (min-width: 1024px) 596px, 100vw"
               className="h-full w-full object-cover"
-              priority
+              preload
             />
           )}
         </div>
@@ -81,23 +122,7 @@ export default async function PostPage({ params }: Props) {
 
         <article className="min-w-0 xl:flex-1 max-w-[820px] mx-auto xl:mx-0">
           <div className="mdx-body">
-            <MDXRemote
-              source={content}
-              components={mdxComponents}
-              options={{
-                mdxOptions: {
-                  remarkPlugins: [remarkGfm],
-                  rehypePlugins: [
-                    rehypeImageSize,
-                    [rehypePrettyCode, {
-                      theme: "rose-pine-dawn",
-                      keepBackground: false,
-                      defaultLang: "plaintext",
-                    }],
-                  ],
-                },
-              }}
-            />
+            {body}
           </div>
 
           {related.length > 0 && (

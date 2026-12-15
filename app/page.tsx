@@ -1,7 +1,10 @@
+import type { Metadata } from "next"
 import { BikeHero } from "@/components/bike-hero"
 import { NoteCard } from "@/components/note-card"
 import { homeSpots } from "@/lib/home-spots"
 import { getAllPosts } from "@/lib/posts"
+
+export const metadata: Metadata = { alternates: { canonical: "/" } }
 
 export default function HomePage() {
   const posts = getAllPosts()
@@ -16,12 +19,12 @@ export default function HomePage() {
       >
         {/* top-right tagline */}
         <div className="absolute top-[128px] sm:top-[140px] right-8 sm:right-24 portrait:relative portrait:inset-auto portrait:row-start-1 portrait:justify-self-end portrait:mt-[128px] portrait:mr-8 sm:portrait:mr-24 max-w-[180px] sm:max-w-[240px] flex flex-col gap-2 text-right pointer-events-none">
-          <p
+          <h1
             className="text-[18px] sm:text-[24px] font-extrabold leading-tight text-foreground"
             style={{ fontFamily: "var(--font-comic-relief)" }}
           >
             Ideas, assembled.
-          </p>
+          </h1>
           <p
             className="text-[12px] sm:text-[14px] font-normal leading-relaxed text-subtle"
             style={{ fontFamily: "var(--font-comic-relief)" }}
@@ -53,7 +56,7 @@ export default function HomePage() {
         {/* scroll hint */}
         <div className="absolute bottom-8 right-1/2 translate-x-1/2 pointer-events-none">
           <svg
-            className="animate-bounce text-muted-foreground"
+            className="motion-safe:animate-bounce text-subtle"
             width="20"
             height="20"
             viewBox="0 0 20 20"

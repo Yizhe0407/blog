@@ -31,7 +31,7 @@ export function MdxImage({ src, alt, width, height }: Props) {
       {state === "loading" && (
         <span
           aria-hidden="true"
-          className="absolute inset-0 flex animate-pulse items-center justify-center text-subtle"
+          className="absolute inset-0 flex motion-safe:animate-pulse items-center justify-center text-subtle"
         >
           <ImageIcon size={32} strokeWidth={1.5} />
         </span>
@@ -45,7 +45,7 @@ export function MdxImage({ src, alt, width, height }: Props) {
         // next/image 在水合前就壞掉的圖也會呼叫 onLoad，要看 naturalWidth 才知道成功沒
         onLoad={(e) => setState(e.currentTarget.naturalWidth > 0 ? "done" : "error")}
         onError={() => setState("error")}
-        className={`relative block h-full w-full transition-opacity duration-300 ${state === "done" ? "opacity-100" : "opacity-0"}`}
+        className="relative block h-full w-full"
       />
     </span>
   )

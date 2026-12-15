@@ -6,10 +6,10 @@
 
 - **Next.js 16** (App Router)
 - **React 19**
-- **TypeScript 5** (strict)
+- **TypeScript 6** (strict)
 - **Tailwind CSS 4**
-- **MDX** (`@next/mdx` + `rehype-pretty-code`)
-- **shadcn/ui** + `lucide-react`
+- **MDX** (`next-mdx-remote` + `rehype-pretty-code`)
+- `lucide-react`
 
 ## 專案結構
 
@@ -23,7 +23,8 @@ app/
 
 content/notes/*.mdx       # 文章來源
 components/               # UI 元件
-lib/posts.ts              # 文章讀取與 heading 擷取
+lib/posts.ts              # 文章讀取與 frontmatter 檢查
+lib/headings.ts           # 標題 id 與目錄
 ```
 
 ## 本地開發
@@ -37,7 +38,7 @@ pnpm dev
 
 ## 新增文章
 
-在 `content/notes/` 新增 `.mdx` 檔，檔名即為 slug：
+在 `content/notes/` 新增 `.mdx` 檔，檔名即為 slug。`date` 一定要寫成 `YYYY-MM-DD`，否則建置會報錯；`coverImage` 可以不寫，圖片要放在 `img.yizhe.dev` 或 `yizhe.dev`：
 
 ```mdx
 ---
@@ -46,7 +47,7 @@ category: 分類
 date: 2024-01-01
 readTime: 5 min
 excerpt: 摘要文字
-coverImage: https://example.com/image.png (可選)
+coverImage: https://img.yizhe.dev/image.jpg
 ---
 
 內文...

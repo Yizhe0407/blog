@@ -15,8 +15,8 @@ This version has breaking changes — APIs, conventions, and file structure may 
 - Next.js 16.5.1（App Router）
 - React 19.3.1
 - TypeScript 6（strict 開啟）；typescript-eslint 還不支援 7，先停在 6
-- Tailwind CSS 4 + `tw-animate-css` + shadcn styles
-- MDX（`@next/mdx`, `@mdx-js/*`）
+- Tailwind CSS 4
+- MDX（`next-mdx-remote` 的 `compileMDX`；`shiki` 是 `rehype-pretty-code` 的 peer dependency，不能移除）
 - `gray-matter`（解析 frontmatter）
 - `lucide-react`（圖示）
 - `sharp`（首頁 Hero 轉檔）、`vitest`（單元測試）
@@ -39,39 +39,46 @@ pnpm clean:bike -- <上次部署的 ref>     # 新版部署後刪掉 R2 上舊�
 	- `layout.tsx`：全域字型、Navbar、PageTransition、Footer。
 	- `page.tsx`：首頁（BikeHero 捲動拆解 Hero + 最新文章卡片）。
 	- `notes/page.tsx`：文章列表頁。
-	- `notes/[slug]/page.tsx`：文章詳頁（`generateStaticParams`、`notFound`、MDX 載入、相關文章、目錄）。
+	- `notes/[slug]/page.tsx`：文章詳頁（`generateStaticParams`、`notFound`、MDX 編譯、相關文章、目錄）。
 	- `topics/page.tsx`：主題入口卡片頁。
+	- 新增頁面要設 `title` 與 canonical，並加進 `sitemap.ts`。
 - `components/`
 	- `navbar.tsx`、`page-transition.tsx`、`table-of-contents.tsx`、`bike-hero.tsx` 為 client component，其餘維持 server component 友善設計。
 	- `bike-hero.tsx`：首頁 Hero，說明見下方「首頁腳踏車 Hero」。
 - `content/notes/*.mdx`：文章內容來源。
-- `lib/posts.ts`：文章清單、單篇讀取、標題擷取。
+- `lib/posts.ts`：文章清單、單篇讀取、frontmatter 解析與日期檢查。
+- `lib/headings.ts`：rehype 外掛，替標題加 id 並收集目錄。
+- `lib/site.ts`：網站網址，`metadataBase`、`app/sitemap.ts`、`app/robots.ts` 共用。
 - `lib/home-spots.ts`：五個零件熱區的標題、說明與連結，由 `getAllPosts`／`getAllCategories` 組出來。
-- `mdx-components.tsx`：MDX 元件樣式與 heading id 生成。
+- `mdx-components.tsx`：MDX 元件樣式。
 - `.claude/launch.json`：預覽伺服器設定，`blog` 是 `pnpm start -p 3123`，`blog-dev` 是 `pnpm dev -p 3124`。
 
 ## 首頁腳踏車 Hero
 - 畫面：往下捲車子轉身拆開，拆完後零件可 hover／點擊（桌機浮動說明框、手機底部面板）。
 	- 線稿是 Blender Grease Pencil 匯出的向量筆畫，用 WebGL2 畫（`lib/bike-strokes.ts`，編解碼在 `lib/bike-strokes-codec.ts`）。
+	- 捲動是連續的：格數可以是小數。每筆筆畫帶深度與零件編號，解碼時還原成 3D，shader 再套上當下的零件位移與鏡頭（`poses.bin`，由 `poseAt` 內插）重新投影；72 格只決定用哪一格的筆畫，換格看不出來。零件拆開時只能平移，要加旋轉得連姿勢表、解碼與 shader 一起改。
+	- 追趕目標用依實際時間的衰減（`approach`），60Hz 與 120Hz 速度一樣；差不到 0.02 格就直接到位，`done` 才會準確觸發。
 	- 所有檔案都在 R2：`img.yizhe.dev/hero/bike/{wide,tall}/`，檔名帶內容雜湊（命名在 `lib/bike-files.ts`），一年 immutable 快取；網站只透過 generated 模組裡的 `files` 對照表找實際檔名。
-	- 筆畫包 `sNN.bin` 內容已是 brotli，上傳時帶 `Content-Encoding: br`。
-	- 手機（直式）版面是三列 grid：上方標語、車子、下方標語。車子依第 0 格墨線範圍（generated 的 `ink`）在中間那列置中，矮螢幕會縮小，上下至少各留 24px；往下捲拆開時文案淡出，舞台隨 `--explode`（目前格數／最後一格）放大到全寬並移到畫面中心（`--shift`，JS 在縮放視窗時量），canvas 緩衝區一開始就配全寬的大小（`globals.css` 的 `.bike-row`／`.bike-stage`）。桌機與橫放仍是文案絕對定位在角落。
-	- 第 0 格點陣圖由 SSR 輸出當 poster；`prefers-reduced-motion`、省流量、2G 或沒有 WebGL2 時只顯示拆好的最後一格（點陣圖加 `hl-<熱區>.avif` 高亮、`idmap.png` 判定）。
+	- 姿勢表 `poses.bin` 與筆畫包 `sNN.bin` 內容已是 brotli，上傳時帶 `Content-Encoding: br`。
+	- 手機（直式）版面是三列 grid：上方標語、車子、下方標語。車子依第 0 格墨線範圍（generated 的 `ink`）在中間那列置中，矮螢幕會縮小，上下至少各留 24px；往下捲拆開時文案淡出，舞台隨 `--explode`（目前格數／最後一格，可以是小數）放大到全寬並移到畫面中心（`--shift`，JS 在縮放視窗時量），canvas 緩衝區一開始就配全寬的大小（`globals.css` 的 `.bike-row`／`.bike-stage`）。桌機與橫放仍是文案絕對定位在角落。
+	- 第 0 格點陣圖由 SSR 輸出當 poster；`prefers-reduced-motion`、省流量、2G、沒有 WebGL2 或筆畫下載失敗時只顯示拆好的最後一格（點陣圖加 `hl-<熱區>.avif` 高亮、`idmap.png` 判定）。
 	- hover 的紅色填色與點擊判定讀 `fill.png`（idmap 縮半），要畫進 canvas 讀像素，所以用 CORS 載入；筆畫包用 `fetch` 也是跨網域。`img.yizhe.dev` 要對 `/hero/bike/*` 固定回 `Access-Control-Allow-Origin: *`（Cloudflare Response Header Transform Rule）：R2 依 Origin 回的 CORS 標頭會被 Cloudflare 快取混用，不可靠。
 	- `img.yizhe.dev` 開著防盜連：Referer 不是 yizhe.dev（包含 localhost）讀圖片會 403，所以 Hero 的 `<img>` 與 `Image` 都設 `referrerPolicy="no-referrer"`。
+	- WebGL context 被系統收回再還回來時（手機切到背景），`glRound` 加一整個重建。
 - 標籤擺位在瀏覽器執行（`lib/bike-labels.ts`）：
 	- 量出標籤按鈕的實際 px 大小，把判定圖彙整成 3px 一格，再挑位置；縮放視窗時重排。
 	- 硬性條件：引線不穿過別的零件、標籤不壓線稿、不重疊、不交叉，避開導覽列與頁面文案。
 	- 評分：長度、代表點深度、朝外、朝上，權重在 `WEIGHT`，每項都有測試（`lib/bike-labels.test.ts`）。
+	- 只在拆完的狀態下量；判定圖與位置載入後就留著，往回捲時標籤才收得起來。出場是點、線、標籤依序，收起倒著來，時間都在 `globals.css` 的 `prefers-reduced-motion: no-preference` 區塊。
 	- 說明框打開時才量它的大小，決定往上或往下展開（`panelUp`）。
 	- 候選代表點是出圖時從 `focus.png` 算的 pole of inaccessibility（`scripts/build-bike-sequence.mjs` 的 `anchorPoints`），存在 `lib/bike-sequence.generated.ts`。
 - 出圖流程（`pnpm bake:bike`，`scripts/bake-bike.mjs` 串起來）：
-	- `scripts/render-bike-frames.py`：每格依零件的凸包頂點取景並反覆修正到置中（不用外框盒，外框盒的角離零件太遠會讓車子偏移縮小）；出點陣母片（全部格數，用來算裁切範圍與擬聲字位置）、高亮圖、`idmap.png`、`focus.png`（只塗每個熱區的代表零件）與筆畫 JSON。
+	- `scripts/render-bike-frames.py`：每格依零件的凸包頂點取景並反覆修正到置中（不用外框盒，外框盒的角離零件太遠會讓車子偏移縮小）；出點陣母片（全部格數，用來算裁切範圍與擬聲字位置）、高亮圖、`idmap.png`、`focus.png`（只塗每個熱區的代表零件）、筆畫 JSON 與 `poses.json`。取景貼緊最外側的零件，最外側換人時鏡頭會急轉，所以位置再沿時間平滑（`camera_path`），頭尾兩格不變。
 	- `scripts/build-bike-sequence.mjs`：只把第 0 格與最後一格轉成 AVIF/WebP、算代表點與第 0 格墨線範圍，產生 `lib/bike-sequence.generated.ts`。
-	- `scripts/build-bike-strokes.mjs`：打包筆畫、輸出 `fill.png`，產生 `lib/bike-strokes.generated.ts`。
+	- `scripts/build-bike-strokes.mjs`：打包筆畫與姿勢表、輸出 `fill.png`，產生 `lib/bike-strokes.generated.ts`。
 	- 兩個 generated 檔不要手改。
 - 熱區設定在 `scripts/bike-hotspots.json`：每個熱區的零件、代表零件（`focus`）、判定色與擬聲字。
-- R2 上每個版面（wide 桌機 16:9、tall 手機 9:16）有：三種寬度的第 0 格、最後一格（AVIF 與 WebP）與 `hl-<熱區>.avif`，`idmap.png`、`fill.png`，以及 13 包筆畫。repo 裡沒有 Hero 圖檔。
+- R2 上每個版面（wide 桌機 16:9、tall 手機 9:16）有：三種寬度的第 0 格、最後一格（AVIF 與 WebP）與 `hl-<熱區>.avif`，`idmap.png`、`fill.png`、`poses.bin`，以及 13 包筆畫。repo 裡沒有 Hero 圖檔。
 - `scripts/measure-hero.mjs`：限速下量 Hero 載入與捲動，用法寫在檔頭；先 `pnpm build && pnpm start`，dev 的數字不準。
 - 踩過的坑：
 	- Blender：相機 scale 是 300，取 `matrix_world` 旋轉前要設回 1；取景時先關 Line Art 的 `show_viewport`，否則每次 `view_layer.update()` 都重算；零件本身有旋轉，不能把 `rotation_euler` 歸零。
@@ -81,28 +88,28 @@ pnpm clean:bike -- <上次部署的 ref>     # 新版部署後刪掉 R2 上舊�
 ## MDX 與資料規範
 - 文章檔名即 slug（例如 `my-post.mdx` -> `/notes/my-post`）。
 - frontmatter 欄位預期包含：`title`、`category`、`date`、`readTime`、`excerpt`。
-- 目錄（TOC）目前只擷取 Markdown 文字標題 `##` 與 `###`。
+- `date` 寫 `YYYY-MM-DD`，格式不對或沒寫建置就會報錯；畫面上的格式由 `lib/utils.ts` 的 `formatDate` 決定。
+- 目錄（TOC）只收二、三級標題。
 - 內文圖片寫完整網址（目前放 `img.yizhe.dev`）。`lib/image-size.ts` 的 rehype 外掛在編譯時抓檔頭補寬高，再交給 `next/image` 由伺服器代抓、縮圖，所以不受 `img.yizhe.dev` 防盜連影響。
-- `slugify` 同時用在 `lib/posts.ts` 的 `extractHeadings` 與 `mdx-components.tsx` 的標題 id，兩邊規則需保持一致，否則 TOC 錨點會失效。
+- 標題 id 在編譯時由 `rehypeHeadings` 產生（保留中文，重複的加編號），目錄用同一份結果，不要另外從 Markdown 原文抓標題。
 
 ## 實作守則
 - 非必要不要加入 `"use client"`；先以 Server Components 為預設。
 - 匯入路徑使用 `@/*` alias。
-- 沿用現有視覺語言：線稿漫畫風，墨色 2px 粗框、不加陰影（`comic`、`comic-lift`、`comic-title`，在 `app/globals.css`），暖色底、紅色當互動強調色；字型是 jf-openhuninn（內文）與 Comic Relief（大標）。
+- 沿用現有視覺語言：線稿漫畫風，墨色 2px 粗框、不加陰影（`comic`、`comic-lift`、`comic-title`，在 `app/globals.css`），暖色底、紅色當互動強調色；字型是 Huninn（即 jf open 粉圓，內文）與 Comic Relief（大標），都用 `next/font/google`，中文切成小檔只抓用到的。
+- 小字的文字對比要 4.5 以上，次要文字用 `subtle`；程式碼配色在 `lib/code-theme.ts`。
 - 顏色與圓角只用 `globals.css` 的 token（`ink`、`red`、`tan`、`brown`、`sand`、`line`、`surface`、`subtle`、`prose`；`rounded-tag`／`box`／`card`），不寫死色碼。
 - 外部連結一律加 `target="_blank"` 與 `rel="noopener noreferrer"`。
 - 優先小步修改，避免無關重構。
 
 ## 已知耦合點（修改時需同步）
-- `components/table-of-contents.tsx` 的 `STICKY_OFFSET = 140`，需與 `mdx-components.tsx` 標題 `scroll-mt-[140px]` 一致。
-- `app/notes/[slug]/page.tsx` 使用 `import("@/content/notes/${slug}.mdx")` 載入內容；若調整內容目錄或副檔名需一起更新。
 - 重出 Hero 會上傳新檔名的檔，不會蓋掉線上正在用的；新版部署後再用 `pnpm clean:bike` 刪掉舊檔，部署前刪會讓線上壞掉。
 - 出圖用的 .blend 是 `~/Documents/CANNONDALE SUPERSIX EVO LAB71/bike_exploded.blend`；`~/Documents/bike_exploded.blend` 是空殼，不要用。
 - Blender 合計最多 7 個執行緒（約 70% CPU，避免過熱）；`bake-bike.mjs` 已固定桌機 4、手機 3。
 - 熱區 key（`frame`、`wheels`、`drive`、`cockpit`、`saddle`）同時出現在 `scripts/bike-hotspots.json` 與 `lib/home-spots.ts`，增減時兩邊一起改並重出圖。
 
 ## CI/CD
-- `.github/workflows/ci.yml`：push 與 PR 到 `main` 時在 GitHub 上跑 lint、test、build；push 到 `main` 通過後，由部署主機上的 self-hosted runner 執行 `docker compose up -d --build`，再打 `localhost:3000` 確認。
+- `.github/workflows/ci.yml`：push 與 PR 到 `main` 時在 GitHub 上跑 lint、test、build；push 到 `main` 通過後，由部署主機上的 self-hosted runner 執行 `docker compose up --wait`，等容器的 healthcheck 通過，再打 `localhost:3000` 確認。main 的部署排隊跑，不會中斷前一次。
 - 部署主機要替 blog 這個 repo 註冊 runner（runner 綁 repo，portfolio 的不能共用）。
 - R2 舊版 Hero 檔不在 CI 清，部署後手動跑 `pnpm clean:bike`。
 
