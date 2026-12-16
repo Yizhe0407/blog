@@ -387,6 +387,30 @@ a:hover > .comic-lift {
   100% { opacity: 0; stroke-dashoffset: -1; }
 }
 
+/* 標籤跟著捲動出現，往回捲就倒著收：動畫停著不播，用負的 delay 指定播到哪，整段當成 1 秒。
+   --labels 是捲動進度（靜態版沒有，直接全部出現）；每組先點、再線、最後標籤，錯開 0.15 秒 */
+.bike-dot, .bike-leader, .bike-label button {
+  --at: calc((var(--i) * 0.15 - var(--labels, 1)) * 1s);
+}
+.bike-dot { animation: bike-dot-in 0.1s cubic-bezier(0.2, 1.5, 0.4, 1) var(--at) backwards paused; }
+.bike-leader { animation: bike-leader-in 0.2s linear calc(var(--at) + 0.08s) backwards paused; }
+.bike-label button { animation: bike-label-in 0.14s cubic-bezier(0.2, 1.5, 0.4, 1) calc(var(--at) + 0.26s) backwards paused; }
+
+/* 還沒輪到就先指到零件，那一組直接出現 */
+:is(.bike-dot, .bike-leader)[data-active], .bike-label[data-active] button { animation: none; }
+
+@keyframes bike-dot-in {
+  from { transform: scale(0); }
+}
+
+@keyframes bike-leader-in {
+  from { stroke-dashoffset: 1.05; }
+}
+
+@keyframes bike-label-in {
+  from { opacity: 0; visibility: hidden; scale: 0.6; }
+}
+
 .bike-leader {
   stroke: var(--ink);
   stroke-width: 1.5px;
@@ -395,12 +419,10 @@ a:hover > .comic-lift {
   fill: none;
   /* 空隙比線長，線收起來時圓頭才不會露出來 */
   stroke-dasharray: 1 1.2;
-  stroke-dashoffset: 1.05;
 }
 
-svg[data-on] .bike-leader { stroke-dashoffset: 0; }
-svg[data-on] .bike-leader[data-dim] { opacity: 0.25; }
-svg[data-on] .bike-leader[data-active] { stroke: var(--red); stroke-width: 2px; }
+.bike-leader[data-dim] { opacity: 0.25; }
+.bike-leader[data-active] { stroke: var(--red); stroke-width: 2px; }
 
 .bike-dot {
   position: absolute;
@@ -411,21 +433,14 @@ svg[data-on] .bike-leader[data-active] { stroke: var(--red); stroke-width: 2px; 
   border-radius: 50%;
   background: var(--ink);
   box-shadow: 0 0 0 1.5px var(--ink);
-  opacity: 0;
-  transform: scale(0);
 }
 
-.bike-dot[data-on] { opacity: 1; transform: none; }
 .bike-dot[data-dim] { opacity: 0.25; }
 .bike-dot[data-active] { background: var(--red); }
 
 .bike-label {
   position: absolute;
-  opacity: 0;
-  visibility: hidden;
 }
-
-.bike-label[data-on] { opacity: 1; visibility: visible; }
 
 .bike-label[data-dim] { opacity: 0.35; }
 
@@ -443,10 +458,8 @@ svg[data-on] .bike-leader[data-active] { stroke: var(--red); stroke-width: 2px; 
   line-height: 1.15;
   white-space: nowrap;
   cursor: pointer;
-  scale: 0.6;
 }
 
-.bike-label[data-on] button { scale: 1; }
 /* 從接著引線的那一側長出來 */
 .bike-label[data-side="left"] button { transform-origin: right; }
 .bike-label[data-side="right"] button { transform-origin: left; }
@@ -494,45 +507,12 @@ svg[data-on] .bike-leader[data-active] { stroke: var(--red); stroke-width: 2px; 
 .bike-label[data-up] .bike-label-panel { top: auto; bottom: calc(100% + 8px); }
 .bike-label-panel .bike-card-desc { margin-bottom: 10px; }
 
-/* 拆完後依序出現：點彈出，線從點畫到標籤，標籤最後才出現；每個熱區錯開一點。
-   往回捲時倒著收：標籤、線、點。零件這時已經在動，所以同時收而且快一點。
-   出場用 animation，因為點和線掛上頁面時已經是出現的狀態；收起用 transition */
 @media (prefers-reduced-motion: no-preference) {
-  .bike-dot { transition: opacity 100ms ease-in 180ms, transform 100ms ease-in 180ms; }
-  .bike-leader { transition: stroke-dashoffset 120ms ease-in 80ms; }
-  .bike-label { transition: opacity 100ms ease-in, visibility 0s linear 100ms; }
-  .bike-label button { transition: scale 100ms ease-in; }
-
-  .bike-dot[data-on] {
-    transition: opacity 200ms ease, background-color 100ms;
-    animation: bike-dot-in 200ms cubic-bezier(0.2, 1.5, 0.4, 1) calc(var(--i) * 90ms) backwards;
-  }
-
-  svg[data-on] .bike-leader {
-    transition: opacity 200ms ease, stroke 100ms;
-    animation: bike-leader-in 280ms ease-in-out calc(var(--i) * 90ms + 160ms) backwards;
-  }
-
-  .bike-label[data-on] { transition: opacity 220ms ease; }
-
-  .bike-label[data-on] button {
-    transition: transform 260ms cubic-bezier(0.2, 1.5, 0.4, 1), background-color 100ms, color 100ms;
-    animation: bike-label-in 260ms cubic-bezier(0.2, 1.5, 0.4, 1) calc(var(--i) * 90ms + 420ms) backwards;
-  }
-
+  .bike-dot { transition: opacity 200ms ease, background-color 100ms; }
+  .bike-leader { transition: opacity 200ms ease, stroke 100ms; }
+  .bike-label { transition: opacity 220ms ease; }
+  .bike-label button { transition: transform 260ms cubic-bezier(0.2, 1.5, 0.4, 1), background-color 100ms, color 100ms; }
   .bike-label-panel { animation: bike-panel-in 120ms ease-out; }
-}
-
-@keyframes bike-dot-in {
-  from { opacity: 0; transform: scale(0); }
-}
-
-@keyframes bike-leader-in {
-  from { stroke-dashoffset: 1.05; }
-}
-
-@keyframes bike-label-in {
-  from { opacity: 0; visibility: hidden; scale: 0.6; }
 }
 
 @keyframes bike-panel-in {

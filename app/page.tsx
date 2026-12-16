@@ -13,7 +13,6 @@ export default function HomePage() {
   return (
     <>
       <BikeHero
-        scrollHeight="320vh"
         className="-mt-[84px] sm:-mt-[122px]"
         spots={spots}
       >

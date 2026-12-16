@@ -6,11 +6,14 @@ import {
   colorToHotspot,
   cropStyle,
   crossedCues,
+  EXPLODE_END,
+  LABELS_END,
   explodeProgress,
   frameSrc,
   frameSrcSet,
   highlightSrc,
   idmapSrc,
+  labelProgress,
   nearHit,
   nearestAvailable,
   pickWidth,
@@ -89,6 +92,16 @@ describe("explodeProgress", () => {
     expect(explodeProgress(0.25, 0.5)).toBe(0.5)
     expect(explodeProgress(0.5, 0.5)).toBe(1)
     expect(explodeProgress(0.9, 0.5)).toBe(1)
+  })
+})
+
+describe("labelProgress", () => {
+  it("拆完才開始，捲到底之前就出完", () => {
+    expect(labelProgress(0)).toBe(0)
+    expect(labelProgress(EXPLODE_END)).toBe(0)
+    expect(labelProgress((EXPLODE_END + LABELS_END) / 2)).toBeCloseTo(0.5)
+    expect(labelProgress(LABELS_END)).toBe(1)
+    expect(labelProgress(1)).toBe(1)
   })
 })
 

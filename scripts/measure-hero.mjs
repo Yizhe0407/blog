@@ -32,9 +32,9 @@ for (const [label, path, w, h, dpr, cpu] of runs) {
   const lcp = await page.evaluate(() => new Promise((r) => { new PerformanceObserver((l) => { const e = l.getEntries(); r(Math.round(e[e.length - 1].startTime)) }).observe({ type: "largest-contentful-paint", buffered: true }); setTimeout(() => r(-1), 2000) }))
   await page.waitForTimeout(500)
   await page.evaluate(() => { window.__gaps = []; let last = 0; const tick = (t) => { if (last) window.__gaps.push(t - last); last = t; requestAnimationFrame(tick) }; requestAnimationFrame(tick) })
-  for (let i = 0; i < 16; i++) { await page.evaluate(() => window.scrollBy(0, 100)); await page.waitForTimeout(60) }
+  for (let i = 0; i < 21; i++) { await page.evaluate(() => window.scrollBy(0, 100)); await page.waitForTimeout(60) }
   await page.waitForTimeout(800)
-  for (let i = 0; i < 16; i++) { await page.evaluate(() => window.scrollBy(0, -100)); await page.waitForTimeout(60) }
+  for (let i = 0; i < 21; i++) { await page.evaluate(() => window.scrollBy(0, -100)); await page.waitForTimeout(60) }
   await page.waitForTimeout(800)
   const r = await page.evaluate(() => {
     const g = window.__gaps

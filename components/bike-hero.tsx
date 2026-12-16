@@ -7,7 +7,9 @@ import Link from "next/link"
 import { useRouter } from "next/navigation"
 
 import {
+  HERO_HEIGHT,
   type HotspotKey,
+  LABEL_FRAMES,
   type Layout,
   approach,
   colorToHotspot,
@@ -17,6 +19,7 @@ import {
   frameSrcSet,
   highlightSrc,
   idmapSrc,
+  labelProgress,
   nearHit,
   nearestAvailable,
   pickWidth,
@@ -43,7 +46,6 @@ export type BikeSpot = {
 }
 
 interface Props {
-  scrollHeight?: string
   className?: string
   children?: ReactNode
   spots: Record<HotspotKey, BikeSpot>
@@ -112,12 +114,12 @@ function stillNow(): boolean {
  * 首頁 Hero：Blender 線稿筆畫用 WebGL 重畫。頁面頂端是組好的車，往下捲拆開，拆完後可以點零件。
  * client component 但不關 SSR，第 0 格會直接出現在 HTML 裡當 poster。
  */
-export function BikeHero({ scrollHeight = "320vh", className, children, spots }: Props) {
+export function BikeHero({ className, children, spots }: Props) {
   const router = useRouter()
   const sectionRef = useRef<HTMLElement>(null)
   const stageRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
-  const vectorRef = useRef<{ setFill: (img: HTMLImageElement) => void; redraw: (lit: HotspotKey | null) => void; stir: (key: TapKey) => readonly string[]; partAt: (x: number, y: number, reach: number) => TapKey | null } | null>(null)
+  const vectorRef = useRef<{ setFill: (img: HTMLImageElement) => void; redraw: (lit: HotspotKey | null) => void; showLabels: (ready: boolean) => void; stir: (key: TapKey) => readonly string[]; partAt: (x: number, y: number, reach: number) => TapKey | null } | null>(null)
   const posterRef = useRef<HTMLImageElement>(null)
   const fadeRef = useRef<HTMLDivElement>(null)
   const cueRefs = useRef<(HTMLSpanElement | null)[]>([])
@@ -138,7 +140,7 @@ export function BikeHero({ scrollHeight = "320vh", className, children, spots }:
   // 顯示卡資源被系統收回（手機切到背景常見）再還回來時加一，整個重畫
   const [glRound, setGlRound] = useState(0)
   const [done, setDone] = useState(false)
-  // 拆完過一次就留著判定圖與標籤位置，往回捲時標籤才有東西可以收
+  // 開始拆就先載判定圖，拆完才來得及排標籤；之後一直留著，往回捲時標籤才有東西可以收
   const [opened, setOpened] = useState(false)
   const [active, setActive] = useState<HotspotKey | null>(null)
   const [pinned, setPinned] = useState(false)
@@ -176,8 +178,11 @@ export function BikeHero({ scrollHeight = "320vh", className, children, spots }:
     let poses: Float32Array | null = null
     // 會動的零件的完整線條，載好才能點
     let moving: { gears: Gears; crank: Crank } | null = null
+    // 時間軸：前面是拆車的格數，LAST 之後是標籤出場
+    let head = 0
     let current = 0
-    let target = current
+    let target = 0
+    let labelsReady = false
     let raf = 0
     let tick = 0
     let last = 0
@@ -246,6 +251,10 @@ export function BikeHero({ scrollHeight = "320vh", className, children, spots }:
           lit = key
           drawStrokes()
         },
+        showLabels: (ready) => {
+          labelsReady = ready
+          onScroll()
+        },
         stir: (key) => {
           const text = tapRide(ride, key)
           stirs.push({ key, start: performance.now() })
@@ -295,31 +304,37 @@ export function BikeHero({ scrollHeight = "320vh", className, children, spots }:
     const step = (now: number) => {
       tick = 0
       const prev = current
-      current = approach(current, target, last ? Math.min(50, now - last) : 16)
+      head = approach(head, target, last ? Math.min(50, now - last) : 16)
+      current = Math.min(head, LAST)
       last = now
       stage.style.setProperty("--explode", String(current / LAST))
+      stage.style.setProperty("--labels", String((head - current) / LABEL_FRAMES))
       assembled.current = current < ASSEMBLED_UNTIL
-      if (!assembled.current) setOverPart(false)
+      if (!assembled.current) {
+        setOverPart(false)
+        setOpened(true)
+      }
       if (!stirTick && isMoving(ride, assembled.current)) stirTick = requestAnimationFrame(stirStep)
       playCues(prev, current)
       show()
       // 車子還沒畫出來就不算拆完，標籤才不會浮在組好的車上
       const finished = current === LAST && shown >= 0
       setDone(finished)
-      if (finished) setOpened(true)
       if (!finished) {
         setActive(null)
         setPinned(false)
       }
-      if (current !== target) tick = requestAnimationFrame(step)
+      if (head !== target) tick = requestAnimationFrame(step)
       else last = 0
     }
 
     const update = (now: number) => {
       raf = 0
       const rect = section.getBoundingClientRect()
-      const p = explodeProgress(sectionProgress(rect.top, section.offsetHeight, window.innerHeight))
-      target = progressToFrame(p)
+      const progress = sectionProgress(rect.top, section.offsetHeight, window.innerHeight)
+      const p = explodeProgress(progress)
+      // 位置還沒排好就先停在拆完那格，排好再接著出場，捲太快才不會整組突然冒出來
+      target = progressToFrame(p) + (labelsReady ? labelProgress(progress) * LABEL_FRAMES : 0)
       // 直式版面的文案容器是 display: contents，透明度要設在文案本身
       for (const el of fadeRef.current?.children ?? []) (el as HTMLElement).style.opacity = String(Math.max(0, 1 - p / 0.15))
       if (!tick) step(now)
@@ -386,11 +401,12 @@ export function BikeHero({ scrollHeight = "320vh", className, children, spots }:
       window.removeEventListener("scroll", onScroll)
       window.removeEventListener("resize", onResize)
       stage.style.removeProperty("--explode")
+      stage.style.removeProperty("--labels")
       assembled.current = false
     }
   }, [layout, still, glRound])
 
-  // 拆完才需要點擊判定圖
+  // 還沒開始拆就不用載點擊判定圖
   useEffect(() => {
     if (!layout || !opened) return
     let cancelled = false
@@ -477,6 +493,10 @@ export function BikeHero({ scrollHeight = "320vh", className, children, spots }:
       ro.disconnect()
     }
   }, [layout, mapReady, done])
+
+  useEffect(() => {
+    vectorRef.current?.showLabels(!!placed)
+  }, [placed])
 
   useEffect(() => {
     vectorRef.current?.redraw(active)
@@ -648,7 +668,7 @@ export function BikeHero({ scrollHeight = "320vh", className, children, spots }:
     <section
       ref={sectionRef}
       data-still={still || undefined}
-      style={{ ...CROP_VARS, height: still ? undefined : scrollHeight }}
+      style={{ ...CROP_VARS, height: still ? undefined : HERO_HEIGHT }}
       className={`bike-hero relative select-none ${className ?? ""}`}
     >
       {/* 直式版面上下是文案，車子在中間那一列置中，舞台超出的部分壓在文案底下 */}
@@ -766,7 +786,6 @@ export function BikeHero({ scrollHeight = "320vh", className, children, spots }:
                     width={placed.w}
                     height={placed.h}
                     aria-hidden="true"
-                    data-on={done || undefined}
                   >
                     {data.hotspots.map((h, i) => {
                       const p = placed.at[h.key as HotspotKey]
@@ -795,7 +814,6 @@ export function BikeHero({ scrollHeight = "320vh", className, children, spots }:
                         <span
                           key={h.key}
                           className="bike-dot"
-                          data-on={done || undefined}
                           data-dim={(active && active !== h.key) || undefined}
                           data-active={active === h.key || undefined}
                           style={{ left: p.anchor[0], top: p.anchor[1], "--i": i } as CSSProperties}
@@ -823,7 +841,6 @@ export function BikeHero({ scrollHeight = "320vh", className, children, spots }:
                       <li
                         key={key}
                         className="bike-label"
-                        data-on={(done && !!p) || undefined}
                         data-active={active === key || undefined}
                         data-dim={(active && active !== key) || undefined}
                         style={{ ...pos, "--i": i } as CSSProperties}
@@ -839,7 +856,6 @@ export function BikeHero({ scrollHeight = "320vh", className, children, spots }:
                             labelRefs.current[key] = el
                           }}
                           type="button"
-                          tabIndex={done ? 0 : -1}
                           onPointerEnter={(e) => e.pointerType === "mouse" && !pinned && open(key, false)}
                           onFocus={() => !tall && open(key, false)}
                           onPointerDown={(e) => {

@@ -83,7 +83,8 @@ pnpm clean:bike -- <上次部署的 ref>     # 新版部署後刪掉 R2 上舊�
 	- 量出標籤按鈕的實際 px 大小，把判定圖彙整成 3px 一格，再挑位置；縮放視窗時重排。
 	- 硬性條件：引線不穿過別的零件、標籤不壓線稿、不重疊、不交叉，避開導覽列與頁面文案。
 	- 評分：長度、代表點深度、朝外、朝上，權重在 `WEIGHT`，每項都有測試（`lib/bike-labels.test.ts`）。
-	- 只在拆完的狀態下量；判定圖與位置載入後就留著，往回捲時標籤才收得起來。出場是點、線、標籤依序，收起倒著來，時間都在 `globals.css` 的 `prefers-reduced-motion: no-preference` 區塊。
+	- 只在拆完的狀態下量；判定圖與位置載入後就留著，往回捲時標籤才收得起來。判定圖在開始拆車時就先載。
+	- 出場跟著捲動：拆完後五組依點、線、標籤出現，往回捲倒著收，之後停住給人互動。三段各捲多遠在 `lib/bike-sequence.ts` 的 `SCROLL`，區塊高度由它算出。拆車與標籤共用一條時間軸（`head`），所以標籤收完車子才開始組回去；位置還沒排好時停在拆完那格等。進度是 `--labels`，`globals.css` 的動畫停著不播，用負的 `animation-delay` 指定播到哪；看不看得見、能不能點都由同一個動畫決定，不另外記狀態。靜態版沒有 `--labels`，直接全部出現。
 	- 說明框打開時才量它的大小，決定往上或往下展開，碰到導覽列或文案時左右讓開（`placePanel`）。
 	- 候選代表點是出圖時從 `focus.png` 算的 pole of inaccessibility（`scripts/build-bike-sequence.mjs` 的 `anchorPoints`），存在 `lib/bike-sequence.generated.ts`。
 - 出圖流程（`pnpm bake:bike`，`scripts/bake-bike.mjs` 串起來）：

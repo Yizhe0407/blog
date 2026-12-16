@@ -11,8 +11,15 @@ export type HotspotKey = keyof typeof ID_COLORS
 export type Hotspot = (typeof LAYOUTS)[Layout]["hotspots"][number]
 export type Cue = (typeof LAYOUTS)[Layout]["cues"][number]
 
-/** 捲到這個比例就拆完，剩下的捲動距離留給互動。 */
-export const EXPLODE_END = 0.62
+/** 各段要捲多遠（vh）：拆車、標籤出場、停住給人看和點。 */
+const SCROLL = { explode: 136, labels: 72, hold: 72 }
+const TRAVEL = SCROLL.explode + SCROLL.labels + SCROLL.hold
+/** 加上 sticky 畫面自己的 100vh。 */
+export const HERO_HEIGHT = `${TRAVEL + 100}vh`
+export const EXPLODE_END = SCROLL.explode / TRAVEL
+export const LABELS_END = (SCROLL.explode + SCROLL.labels) / TRAVEL
+/** 標籤這段換算成幾格，每格的捲動距離跟拆車時一樣。 */
+export const LABEL_FRAMES = ((FRAME_COUNT - 1) * SCROLL.labels) / SCROLL.explode
 
 const fileUrl = (layout: Layout, key: string) => `${HERO_BASE}/${layout}/${(LAYOUTS[layout].files as Record<string, string>)[key]}`
 
@@ -57,6 +64,10 @@ export function sectionProgress(rectTop: number, sectionHeight: number, viewport
 
 export function explodeProgress(progress: number, end: number = EXPLODE_END): number {
   return clamp01(progress / end)
+}
+
+export function labelProgress(progress: number): number {
+  return clamp01((progress - EXPLODE_END) / (LABELS_END - EXPLODE_END))
 }
 
 /** 捲動進度換算成格數，可以是小數，落在兩格中間時由筆畫重投影補出來。 */
